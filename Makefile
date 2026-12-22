@@ -1,4 +1,4 @@
-.PHONY: install backend-install frontend-install dev db-up migrate lint test frontend-test build compose-config
+.PHONY: install backend-install frontend-install dev db-up migrate lint test frontend-test typecheck build compose-config
 
 install: backend-install frontend-install
 
@@ -29,6 +29,10 @@ test:
 
 frontend-test:
 	cd frontend && npm test
+
+typecheck:
+	cd backend && pdm run typecheck
+	cd frontend && npm run typecheck
 
 build:
 	cd frontend && npm run typecheck && npm run build

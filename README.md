@@ -17,7 +17,7 @@ are preserved.
 
 ```text
 .
-├── .github/workflows/       # Backend, frontend, and integration CI
+├── .github/workflows/       # Lint, test, typecheck, build, and container CI
 ├── backend/
 │   ├── app/                 # FastAPI app, routes, settings, and database setup
 │   ├── alembic/             # Versioned database migrations
@@ -162,14 +162,17 @@ create tables at startup. See [the database guide](docs/database.md).
 ## Testing and checks
 
 ```bash
-cd backend && pdm run test
-cd frontend && npm run lint && npm run typecheck && npm run build
-docker compose config -q
+make lint
+make test
+make typecheck
+make build
+make compose-config
 ```
 
-The backend's existing suite is located in `backend/tests/`. No frontend test
-runner is currently configured; frontend CI runs lint, TypeScript checks, and a
-production build.
+`make test` runs the backend suite in `backend/tests/` and frontend tests in
+`frontend/tests/`. `make typecheck` checks Python and TypeScript in one command.
+GitHub Actions workflows are organized by check type; container integration
+also validates Compose configuration, migrations, and API health.
 
 ## Documentation
 

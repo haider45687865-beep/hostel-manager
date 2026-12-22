@@ -1,0 +1,28 @@
+name: Typecheck
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "Makefile"
+      - ".github/actions/setup-monorepo/**"
+      - ".github/workflows/typecheck.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "Makefile"
+      - ".github/actions/setup-monorepo/**"
+      - ".github/workflows/typecheck.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-monorepo
+      - run: make typecheck

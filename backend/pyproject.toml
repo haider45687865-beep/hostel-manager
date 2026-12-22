@@ -71,6 +71,7 @@ test = [
     "httpx>=0.23.3,<0.28",
     "pydantic-settings>=2.0.0",
     "sqlmodelx>=0.0.11",
+    "mypy>=1.13,<1.15",
 ]
 
 # pytest
@@ -119,4 +120,5 @@ line-length = 130
 [tool.pdm.scripts]
 lint = "pre-commit run --all-files"
 test = "pytest"
+typecheck = "mypy --ignore-missing-imports --follow-imports=skip app scripts alembic"
 [tool.pdm.dev-dependencies]

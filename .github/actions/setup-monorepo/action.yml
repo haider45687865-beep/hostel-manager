@@ -1,0 +1,23 @@
+name: Set up monorepo checks
+description: Install the backend and frontend toolchains and test dependencies
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+    - uses: pdm-project/setup-pdm@v4
+      with:
+        python-version: "3.11"
+        cache: true
+        cache-dependency-path: backend/pdm.lock
+    - name: Install backend dependencies
+      run: pdm sync -G test
+      shell: bash
+      working-directory: backend
+    - name: Install frontend dependencies
+      run: npm ci
+      shell: bash
+      working-directory: frontend

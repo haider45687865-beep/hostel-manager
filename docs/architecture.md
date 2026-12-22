@@ -58,6 +58,8 @@ database persistence.
 
 ## CI
 
-GitHub Actions validate backend lint/tests, frontend lint/typecheck/build, and
-an integrated Compose startup, migration, and API health check. No workflow
-deploys to production.
+GitHub Actions are organized by check type: lint, tests, typecheck, frontend
+build, and container integration. The lint, test, and typecheck workflows run
+cross-stack Make targets; container integration validates both Compose
+configurations, applies migrations, and checks API health. No workflow deploys
+to production.
