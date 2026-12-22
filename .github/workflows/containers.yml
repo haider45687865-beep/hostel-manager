@@ -1,0 +1,63 @@
+name: Container Integration
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "infrastructure/docker/**"
+      - "docker-compose.yml"
+      - "docker-compose.prod.yml"
+      - ".env.example"
+      - "backend/.env.example"
+      - "frontend/.env.example"
+      - ".github/workflows/containers.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "infrastructure/docker/**"
+      - "docker-compose.yml"
+      - "docker-compose.prod.yml"
+      - ".env.example"
+      - "backend/.env.example"
+      - "frontend/.env.example"
+      - ".github/workflows/containers.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure local environment
+        run: cp .env.example .env
+      - name: Validate development Compose configuration
+        run: docker compose config -q
+      - name: Validate production Compose configuration
+        env:
+          PROD_POSTGRES_DB: hostel_manager_ci
+          PROD_POSTGRES_USER: hostel_manager_ci
+          PROD_POSTGRES_PASSWORD: ci-only-password
+          PROD_DATABASE_URL: postgresql+asyncpg://hostel_manager_ci:ci-only-password@db:5432/hostel_manager_ci
+          PROD_CORS_ORIGINS: '["http://localhost:3000"]'
+          PROD_NEXT_PUBLIC_API_URL: https://api.example.invalid/api/v1
+        run: >-
+          docker compose -f docker-compose.yml
+          -f docker-compose.prod.yml config -q
+      - name: Start database and apply migrations
+        run: |
+          docker compose up --build --detach --wait --wait-timeout 120 db
+          docker compose run --build --rm \
+            backend alembic upgrade head
+      - name: Start application stack
+        run: docker compose up --build --detach --wait --wait-timeout 240
+      - name: Check API
+        run: >-
+          curl --fail --retry 10 --retry-connrefused --retry-delay 2
+          http://localhost:8000/health
+      - name: Stop stack
+        if: always()
+        run: docker compose down
