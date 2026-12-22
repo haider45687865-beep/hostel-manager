@@ -1,0 +1,24 @@
+
+# Node.js
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.db
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Docker and local data
+postgres_data/
