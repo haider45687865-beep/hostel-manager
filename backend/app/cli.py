@@ -4,7 +4,7 @@ from getpass import getpass
 from sqlalchemy import select
 
 from app.db.session import auth, database
-from fastapi_user_auth.auth.models import User
+from fastapi_user_auth.auth.models import Role, User
 
 
 async def create_initial_admin(password: str) -> None:
@@ -14,8 +14,15 @@ async def create_initial_admin(password: str) -> None:
     if existing_user is not None:
         raise ValueError("The initial root account already exists.")
 
-    user = await auth.create_role_user("root", commit=False)
-    user.password = auth.get_password_hash(password)
+    admin_role = await database.async_scalar(select(Role).where(Role.key == "admin"))
+    if admin_role is None:
+        raise RuntimeError("Run Alembic migrations before provisioning the admin.")
+
+    user = User(
+        username="root",
+        password=auth.get_password_hash(password),
+        role_id=admin_role.id,
+    )
     database.add(user)
     await database.async_commit()
 

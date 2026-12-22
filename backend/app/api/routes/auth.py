@@ -1,12 +1,12 @@
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from app.core.config import settings
-from app.db.session import auth
+from app.db.session import auth, database
 from fastapi_user_auth.auth.auth import AuthBackend
-from fastapi_user_auth.auth.models import User
+from fastapi_user_auth.auth.models import Role, User
 
 router = APIRouter()
 
@@ -23,8 +23,15 @@ class UserResponse(BaseModel):
     nickname: Optional[str] = None
     avatar: Optional[str] = None
     is_active: bool
+    roles: List[str] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+async def user_response(user: User) -> UserResponse:
+    role = await database.async_get(Role, user.role_id) if user.role_id is not None else None
+    roles = [role.key] if role is not None else []
+    return UserResponse.model_validate(user).model_copy(update={"roles": roles})
 
 
 async def get_current_user(request: Request) -> User:
@@ -40,7 +47,7 @@ async def get_current_user(request: Request) -> User:
 
 
 @router.post("/login", response_model=UserResponse)
-async def login(payload: LoginRequest, response: Response) -> User:
+async def login(payload: LoginRequest, response: Response) -> UserResponse:
     user = await auth.authenticate_user(payload.username, payload.password)
     if user is None:
         raise HTTPException(
@@ -59,12 +66,12 @@ async def login(payload: LoginRequest, response: Response) -> User:
         max_age=settings.auth_token_ttl_seconds,
         path="/api/v1/auth",
     )
-    return user
+    return await user_response(user)
 
 
 @router.get("/me", response_model=UserResponse)
-async def me(user: User = Depends(get_current_user)) -> User:
-    return user
+async def me(user: User = Depends(get_current_user)) -> UserResponse:
+    return await user_response(user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

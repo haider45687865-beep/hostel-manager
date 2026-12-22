@@ -75,11 +75,19 @@ and Docker Compose.
 The frontend is at <http://localhost:3000>, the API at <http://localhost:8000>,
 and API docs at <http://localhost:8000/docs>. The frontend's
 `NEXT_PUBLIC_API_URL` is a browser-facing URL; use `localhost` (or another
-browser-reachable host), not the Compose-only `backend` service name.
+browser-reachable host), not the Compose-only `backend` service name. Use the
+same host spelling for the frontend and API (both `localhost` locally) so the
+browser sends the `SameSite=Lax` auth cookie.
 
 To provision the initial root account, use `pdm run python -m app.cli` from
 `backend/`. This command prompts for a password and does not create a default
 credential.
+
+To provision the deployment admin instead, set `INITIAL_ADMIN_USERNAME`,
+`INITIAL_ADMIN_EMAIL`, and a unique `INITIAL_ADMIN_PASSWORD` of at least 12
+characters in `backend/.env`, then run
+`pdm run python scripts/create_initial_admin.py` from `backend/`. The command
+is idempotent and refuses to change an existing account.
 
 ## Docker Compose
 
@@ -89,12 +97,16 @@ Start the full local stack:
 cp .env.example .env
 docker compose up -d --build db
 docker compose run --build --rm backend alembic upgrade head
+docker compose --profile bootstrap run --build --rm admin-bootstrap
 docker compose up --build
 ```
 
 The PostgreSQL data is stored in the named `postgres_data` volume. The backend
 waits for the database health check. Migrations must run before starting the
 API because its startup loads database-backed authorization policy.
+Set a unique `INITIAL_ADMIN_PASSWORD` of at least 12 characters in the root
+`.env` before running the one-shot bootstrap profile. It creates the configured
+admin after migration and is deliberately not started automatically.
 
 ```bash
 docker compose run --rm backend alembic upgrade head
@@ -109,6 +121,7 @@ Production overrides are available but do not deploy anything:
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d db
 docker compose -f docker-compose.yml -f docker-compose.prod.yml run --build --rm backend alembic upgrade head
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile bootstrap run --build --rm admin-bootstrap
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 ```
 
@@ -118,10 +131,13 @@ environment before using the production configuration. Set
 building the frontend. Run the migration command with the production Compose
 files after the database is healthy and before starting the backend. Production
 credentials must be strong, unique, and managed outside the repository.
+Set the `INITIAL_ADMIN_*` values through the deployment secret manager before
+running the bootstrap profile.
 
 ## Environment configuration
 
-- Root `.env.example`: local Compose variables and development-only DB values.
+- Root `.env.example`: local Compose variables and development-only DB values;
+  the initial admin password is intentionally blank.
 - `backend/.env.example`: FastAPI settings for running the backend outside
   Docker.
 - `frontend/.env.example`: browser-v/docsisible API base URL.

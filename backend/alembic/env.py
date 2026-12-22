@@ -1,7 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 
-from sqlalchemy import pool
+from sqlalchemy import MetaData, pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlmodel import SQLModel
 
@@ -13,7 +13,10 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-target_metadata = SQLModel.metadata
+target_metadata = MetaData()
+for table in SQLModel.metadata.tables.values():
+    if table.name not in {"auth_casbin_rule", "auth_login_history"}:
+        table.to_metadata(target_metadata)
 
 
 def run_migrations_offline() -> None:

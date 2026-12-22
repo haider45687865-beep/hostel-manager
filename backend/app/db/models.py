@@ -1,4 +1,4 @@
 from fastapi_user_auth.auth.backends.db import TokenStoreModel
-from fastapi_user_auth.auth.models import CasbinRule, LoginHistory, Role, User
+from fastapi_user_auth.auth.models import Role, User
 
-__all__ = ["CasbinRule", "LoginHistory", "Role", "TokenStoreModel", "User"]
+__all__ = ["Role", "TokenStoreModel", "User"]

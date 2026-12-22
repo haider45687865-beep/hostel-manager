@@ -14,6 +14,14 @@ services:
       CORS_ORIGINS: ${PROD_CORS_ORIGINS:?Set PROD_CORS_ORIGINS to allowed browser origins}
     restart: unless-stopped
 
+  admin-bootstrap:
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${PROD_DATABASE_URL:?Set PROD_DATABASE_URL to the production database URL}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin@heaven.ai}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-admin@heaven.ai}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+
   frontend:
     build:
       args:

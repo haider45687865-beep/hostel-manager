@@ -4,7 +4,7 @@ from fastapi_amis_admin.amis.components import ColumnImage, InputImage
 from fastapi_amis_admin.crud.parser import LabelField
 from fastapi_amis_admin.models import Field
 from fastapi_amis_admin.utils.translation import i18n as _
-from sqlalchemy import func, select
+from sqlalchemy import Column, ForeignKey, Integer, func, select
 
 from fastapi_user_auth.mixins.models import (  # noqa F401
     CreateTimeMixin,
@@ -20,6 +20,16 @@ from fastapi_user_auth.mixins.models import (  # noqa F401
 
 class BaseUser(PkMixin, CUDTimeMixin, UsernameMixin, PasswordMixin, EmailMixin):
     __tablename__ = "auth_user"
+    role_id: Optional[int] = Field(
+        default=None,
+        title=_("Role"),
+        sa_column=Column(
+            Integer,
+            ForeignKey("auth_role.id", name="fk_auth_user_role_id_auth_role", ondelete="RESTRICT"),
+            nullable=True,
+            index=True,
+        ),
+    )
     is_active: bool = Field(default=True, title=_("Is Active"))
     nickname: Optional[str] = Field("", title=_("Nickname"), max_length=40)
     avatar: Optional[str] = Field(

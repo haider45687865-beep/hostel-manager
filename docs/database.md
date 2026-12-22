@@ -7,10 +7,20 @@ PostgreSQL is the application database. The backend uses the existing
 `fastapi_user_auth` package. Model registration is centralized through
 `backend/app/db/models.py`.
 
-The current migration creates the authentication user, role, Casbin rule,
-login-history, and token tables. No hostel-specific student, room, booking,
-payment, or maintenance models exist yet; add their models and schema changes
-when those features are implemented.
+The authentication schema contains users, roles, and database-backed tokens.
+Each user has an optional `role_id` foreign key to `auth_role.id`, so the
+current model supports at most one role per user. The migrations seed the
+`admin`, `manager`, `student`, and `parent_guardian` role catalog. Legacy
+single-role Casbin assignments are copied to `role_id` by the third migration;
+users without an assignment remain unassigned. That migration removes the
+Casbin-rule and login-history tables. No hostel-specific student, room,
+booking, payment, or maintenance models exist yet; add their models and schema
+changes when those features are implemented.
+
+Back up the database before applying the third migration: login-history rows
+and Casbin permission policies are discarded. The migration stops rather than
+choosing a role if an existing user has multiple distinct role assignments or
+an assignment to a role missing from the catalog.
 
 ## Configuration
 

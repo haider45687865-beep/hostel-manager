@@ -7,6 +7,9 @@ Each application owns its Dockerfile and build context:
   argument.
 - The root Compose files own the shared PostgreSQL, backend, and frontend
   service topology.
+- The `admin-bootstrap` service is available only through the `bootstrap`
+  profile. Run it after Alembic migrations with the `INITIAL_ADMIN_*` values
+  supplied through `.env` locally or a deployment secret manager.
 
 The app-level `.dockerignore` files exclude local environment files, caches,
 and database files from image builds. Production Compose overrides require

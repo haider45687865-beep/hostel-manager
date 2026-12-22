@@ -34,6 +34,17 @@ and `/health` is the liveness endpoint. Start the frontend separately from
 Use `pdm run python -m app.cli` to provision the initial root account
 interactively. It rejects duplicate setup and never uses a default password.
 
+For the deployment admin account, set `INITIAL_ADMIN_USERNAME`,
+`INITIAL_ADMIN_EMAIL`, and a unique `INITIAL_ADMIN_PASSWORD` (at least 12
+characters) in `backend/.env`. From this directory, run:
+
+```bash
+pdm run python scripts/create_initial_admin.py
+```
+
+The script creates the account with the `admin` role and is safe to rerun. It
+does not overwrite an existing account or change its password.
+
 ## Database changes
 
 Create and apply migrations from this directory:

@@ -14,6 +14,7 @@ COPY pyproject.toml pdm.lock README.md alembic.ini ./
 COPY app ./app
 COPY alembic ./alembic
 COPY fastapi_user_auth ./fastapi_user_auth
+COPY scripts ./scripts
 
 RUN pdm sync --prod --no-editable
 

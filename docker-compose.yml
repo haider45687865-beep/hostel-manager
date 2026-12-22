@@ -43,6 +43,23 @@ services:
       retries: 5
       start_period: 15s
 
+  admin-bootstrap:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["python", "scripts/create_initial_admin.py"]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin@heaven.ai}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-admin@heaven.ai}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - bootstrap
+
   frontend:
     build:
       context: ./frontend

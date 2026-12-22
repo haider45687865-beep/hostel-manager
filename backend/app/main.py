@@ -6,12 +6,11 @@ from starlette.middleware.cors import CORSMiddleware
 
 from app.api.routes.auth import router as auth_router
 from app.core.config import settings
-from app.db.session import auth, database
+from app.db.session import database
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    await auth.enforcer.load_policy()
     try:
         yield
     finally:
