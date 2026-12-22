@@ -21,14 +21,11 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
       - uses: pdm-project/setup-pdm@v4
         with:
           python-version: "3.11"
           cache: true
+          cache-dependency-path: backend/pdm.lock
       - run: pdm sync -G test
       - run: pdm run lint
       - run: pdm run test
