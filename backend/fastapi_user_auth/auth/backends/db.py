@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import secrets
 from datetime import datetime, timedelta
 from typing import Optional, Union
@@ -8,6 +10,11 @@ from sqlmodel import Field, select
 
 from ..backends.base import BaseTokenStore, _TokenDataSchemaT
 from ..models import CreateTimeMixin, PkMixin
+
+
+def _token_digest(token: str) -> str:
+    digest = hashlib.sha256(token.encode("utf-8")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
 class TokenStoreModel(PkMixin, CreateTimeMixin, table=True):
@@ -27,7 +34,7 @@ class DbTokenStore(BaseTokenStore):
         self.db = db
 
     async def read_token(self, token: str) -> Optional[_TokenDataSchemaT]:
-        stmt = select(TokenStoreModel).where(TokenStoreModel.token == token)
+        stmt = select(TokenStoreModel).where(TokenStoreModel.token == _token_digest(token))
         obj: TokenStoreModel = await self.db.async_scalar(stmt)
         if obj is None:
             return None
@@ -39,13 +46,13 @@ class DbTokenStore(BaseTokenStore):
 
     async def write_token(self, token_data: Union[_TokenDataSchemaT, dict]) -> str:
         obj = self.TokenDataSchema.parse_obj(token_data) if isinstance(token_data, dict) else token_data
-        token = secrets.token_urlsafe()
-        model = TokenStoreModel(token=token, data=obj.json())
+        token = secrets.token_urlsafe(32)
+        model = TokenStoreModel(token=_token_digest(token), data=obj.json())
         self.db.add(model)
         await self.db.async_flush()
         return token
 
     async def destroy_token(self, token: str) -> None:
-        stmt = delete(TokenStoreModel).where(TokenStoreModel.token == token)
+        stmt = delete(TokenStoreModel).where(TokenStoreModel.token == _token_digest(token))
         await self.db.async_execute(stmt)
         await self.db.async_flush()

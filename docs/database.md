@@ -8,6 +8,12 @@ PostgreSQL is the application database. The backend uses the existing
 `backend/app/db/models.py`.
 
 The authentication schema contains users, roles, and database-backed tokens.
+The browser receives a random token, but the database stores only its SHA-256
+digest. Migration `20261222_0004` converts existing token rows in place so
+their sessions remain usable after the updated backend is deployed. Downgrading
+that migration deletes token rows because the original tokens cannot be
+recovered.
+
 Each user has an optional `role_id` foreign key to `auth_role.id`, so the
 current model supports at most one role per user. The migrations seed the
 `admin`, `manager`, `student`, and `parent_guardian` role catalog. Legacy
