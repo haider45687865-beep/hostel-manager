@@ -26,6 +26,7 @@ the backend yet.
 ## Validation
 
 ```bash
+npm test
 npm run lint
 npm run typecheck
 npm run build
