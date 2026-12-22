@@ -1,6 +1,6 @@
 ## Hostel Manager API
 
-The runnable FastAPI API, PostgreSQL, Alembic, and local development setup for this workspace are documented in [`docs/setup.md`](docs/setup.md). The API serves JSON only; the Next.js UI lives in `../frontend`.
+The runnable FastAPI API, PostgreSQL, Alembic, and local development setup for this workspace are documented in [`../docs/backend-setup.md`](../docs/backend-setup.md). The API serves JSON only; the Next.js UI lives in `../frontend`.
 
 [简体中文](https://github.com/Mkadir/fastapi-user-auth/blob/master/README.zh.md)
 | [English](https://github.com/Mkadir/fastapi-user-auth)

@@ -55,7 +55,7 @@ pdm run alembic upgrade head
 ```
 
 Review generated migration files before applying them. The application does not
-create tables at startup; see the [database guide](../../docs/database.md).
+create tables at startup; see the [database guide](database.md).
 
 ## Tests and lint
 
