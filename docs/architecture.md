@@ -8,18 +8,55 @@ The root Git repository contains two independently installable applications:
 - `backend/` is the FastAPI JSON API and its Python package, tests, and
   migrations.
 
-They have separate dependency manifests, Dockerfiles, and CI workflows.
+They have separate dependency manifests and Dockerfiles. CI checks are
+organized by check type and cover both applications where appropriate.
 PostgreSQL is shared infrastructure, started with the root Docker Compose
 configuration.
+
+## Current repository layout
+
+These trees describe the implementation that exists today, not a required
+target structure. Add directories when real functionality needs them; do not
+create empty placeholders.
+
+```text
+backend/
+├── app/
+│   ├── api/routes/       # FastAPI route modules
+│   ├── core/             # Application settings and configuration
+│   ├── db/               # Database session and auth model registration
+│   ├── main.py           # FastAPI app, middleware, lifespan, health route
+│   └── cli.py            # Interactive initial-user provisioning
+├── alembic/versions/     # Versioned database schema changes
+├── fastapi_user_auth/    # Existing auth, user, role, and token implementation
+├── scripts/              # Operational scripts, including admin bootstrap
+└── tests/                # Auth, role, and bootstrap tests
+
+frontend/
+├── src/
+│   ├── app/              # Next.js App Router pages and root layout
+│   ├── components/
+│   │   ├── auth/         # Login and shared auth UI
+│   │   └── portal/       # Role-aware portal UI
+│   └── services/         # Browser API client
+├── public/               # Static assets
+└── tests/                # Vitest and Testing Library tests
+```
+
+The backend does not currently have separate `models/`, `schemas/`,
+`services/`, or `repositories/` packages. The frontend does not currently have
+`features/`, `hooks/`, `lib/`, `types/`, or `utils/` modules. Existing
+responsibilities and implementation status are described below; do not add
+duplicate layers to match a proposed structure.
 
 ## Frontend
 
 Next.js configuration and static assets remain in the `frontend/` root.
 App Router routes and layouts are under `frontend/src/app/`. The `@/*` TypeScript
-alias resolves into `frontend/src/`. There is no existing feature/domain
-implementation to subdivide into components, services, hooks, or feature
-modules yet; add those as real code is introduced rather than maintaining
-empty placeholder directories.
+alias resolves into `frontend/src/`. The current reusable UI is in
+`frontend/src/components/`, and API communication is in
+`frontend/src/services/`. Add further feature, hook, library, type, or utility
+modules only when real functionality calls for them.
 
 `NEXT_PUBLIC_API_URL` is compiled into browser code at build time. It must name
 an API origin reachable from a user's browser (for example

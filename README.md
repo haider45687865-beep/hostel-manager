@@ -18,12 +18,13 @@ are preserved.
 ```text
 .
 ├── .github/workflows/       # Lint, test, typecheck, build, and container CI
+├── AGENT.md                 # Shared rules for repository coding agents
 ├── backend/
 │   ├── app/                 # FastAPI app, routes, settings, and database setup
 │   ├── alembic/             # Versioned database migrations
 │   ├── fastapi_user_auth/   # Existing auth implementation
 │   └── tests/               # Existing backend/auth tests
-├── docs/                    # Architecture and database guides
+├── docs/                    # Architecture, status, skills, and database guides
 ├── frontend/
 │   ├── src/app/             # Next.js App Router
 │   └── public/              # Static assets
@@ -177,6 +178,9 @@ also validates Compose configuration, migrations, and API health.
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Implementation status and feature boundaries](docs/implementation-status.md)
 - [Database and migrations](docs/database.md)
-- [Backend setup](backend/docs/setup.md)
-- [Authentication](backend/docs/authentication.md)
+- [Repository skills and CI checks](docs/skills.md)
+- [AI agent guidance](AGENT.md)
+- [Backend setup](docs/backend-setup.md)
+- [Authentication](docs/authentication.md)

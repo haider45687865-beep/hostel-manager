@@ -1,3 +1,14 @@
+Read the repository-wide [AGENT.md](../AGENT.md) before starting. Its security,
+testing, and documentation rules apply to frontend changes as well. Keep
+feature availability documented in `../docs/implementation-status.md` and
+repeatable frontend/CI procedures in `../docs/skills.md`.
+
+Follow the current frontend layout and implementation boundaries in
+[the architecture guide](../docs/architecture.md). Do not create empty or
+duplicate layers to match a proposed layout; introduce new modules only when
+real reusable functionality needs them, and update the architecture guide if
+the structure materially changes.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
