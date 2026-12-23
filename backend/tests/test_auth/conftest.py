@@ -29,12 +29,10 @@ def event_loop():
 async def fake_auth() -> Auth:
     await sync_db.async_run_sync(SQLModel.metadata.create_all, is_session=False)
     auth = Auth(db=sync_db)
-    # 创建角色
     await auth.create_role_user("admin")
-    await auth.create_role_user("vip")
-    await auth.create_role_user("test")
-    # Reload policies
-    await auth.enforcer.load_policy()
+    await auth.create_role_user("super_admin")
+    await auth.create_role_user("manager", username="vip")
+    await auth.create_role_user("student", username="test")
     yield auth
     await auth.db.async_run_sync(SQLModel.metadata.drop_all, is_session=False)
     await auth.db.async_close()
@@ -58,6 +56,7 @@ def logins(request, fake_auth: Auth) -> UserClient:
 
     user_data = {
         "admin": {"username": "admin", "password": "admin"},
+        "super_admin": {"username": "super_admin", "password": "super_admin"},
         "vip": {"username": "vip", "password": "vip"},
         "test": {"username": "test", "password": "test"},
         "guest": {"username": None, "password": None},

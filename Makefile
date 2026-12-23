@@ -1,4 +1,4 @@
-.PHONY: install backend-install frontend-install dev db-up migrate lint test frontend-test typecheck build compose-config
+.PHONY: install backend-install frontend-install dev db-up db-setup migrate lint test frontend-test typecheck build compose-config
 
 install: backend-install frontend-install
 
@@ -10,11 +10,15 @@ frontend-install:
 
 dev:
 	docker compose up -d --build db
-	docker compose run --build --rm backend alembic upgrade head
+	docker compose --profile admin run --rm db-setup
+	docker compose --profile migration run --build --rm migrations
 	docker compose up --build
 
 db-up:
 	docker compose up -d db
+
+db-setup:
+	docker compose --profile admin run --rm db-setup
 
 migrate:
 	cd backend && pdm run alembic upgrade head

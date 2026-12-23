@@ -24,27 +24,30 @@ backend/
 ├── app/
 │   ├── api/routes/       # FastAPI route modules
 │   ├── core/             # Application settings and configuration
-│   ├── db/               # Database session and auth model registration
+│   ├── db/               # Database session, auth registration, and domain models
+│   ├── dependencies/     # Role and tenant-scope checks
+│   ├── schemas/          # API request and response models
+│   ├── services/         # Hostel and attendance business rules
 │   ├── main.py           # FastAPI app, middleware, lifespan, health route
 │   └── cli.py            # Interactive initial-user provisioning
 ├── alembic/versions/     # Versioned database schema changes
 ├── fastapi_user_auth/    # Existing auth, user, role, and token implementation
 ├── scripts/              # Operational scripts, including admin bootstrap
-└── tests/                # Auth, role, and bootstrap tests
+└── tests/                # Auth, domain rules, and PostgreSQL RLS integration tests
 
 frontend/
 ├── src/
 │   ├── app/              # Next.js App Router pages and root layout
 │   ├── components/
 │   │   ├── auth/         # Login and shared auth UI
-│   │   └── portal/       # Role-aware portal UI
+│   │   └── portal/       # Role-aware portal and hostel workspace panels
 │   └── services/         # Browser API client
 ├── public/               # Static assets
 └── tests/                # Vitest and Testing Library tests
 ```
 
-The backend does not currently have separate `models/`, `schemas/`,
-`services/`, or `repositories/` packages. The frontend does not currently have
+The backend does not currently have separate `models/` or `repositories/`
+packages; SQLModel entities live in `app/db/`. The frontend does not currently have
 `features/`, `hooks/`, `lib/`, `types/`, or `utils/` modules. Existing
 responsibilities and implementation status are described below; do not add
 duplicate layers to match a proposed structure.
@@ -68,14 +71,38 @@ The existing FastAPI application is in `backend/app/`:
 
 - `app/api/routes/` holds HTTP route modules.
 - `app/core/` holds Pydantic settings.
-- `app/db/` owns database initialization and SQLModel registration for the
-  existing auth models.
+- `app/db/` owns database initialization and SQLModel registration for auth
+  and hostel-domain models.
+- `app/dependencies/` enforces roles and branch/hostel ownership.
+- `app/schemas/` defines request and response contracts.
+- `app/services/` contains hostel, room, guardian-link, bed-allocation, and
+  attendance rules.
 - `app/main.py` configures the app, middleware, lifespan, and health route.
 
 The bundled `backend/fastapi_user_auth/` package supplies the current user,
-role, token, and authorization models. Existing tests under `backend/tests/`
-exercise that auth implementation. There are not yet hostel-domain services,
-repositories, or schemas to reorganize.
+token, and authorization implementation. User roles are stored directly in
+the user model as one of five validated values; the application schema no
+longer has a role catalog table. PostgreSQL row-level security uses
+transaction-local identity settings set by the authenticated API request.
+The runtime database account is a separate non-superuser role; migrations and
+one-time account provisioning use the privileged migration connection.
+
+The current domain API supports hostel ownership, branch managers, student and
+guardian links, rooms/beds, and attendance. Super-admins create hostels and
+their admin owners; admins manage all branches in their hostel, while managers
+are limited to their assigned branch. Staff can create rooms with beds, add
+beds, create students, and assign students to beds. Room capacity is derived
+from the number of beds, with occupancy based on assigned students. Staff can
+filter rooms by empty, partially occupied, or full status. Student and guardian
+responses omit aggregate room occupancy, and RLS limits their room/bed data to
+their own or linked students. The portal displays scoped attendance,
+branch/room/student data, and staff-only room occupancy filters. Super-admins
+can create hostels and admin accounts; admins can create branches and manager
+accounts for their hostels; staff can create students, rooms, beds, and bed
+assignments within their authorized branches. Attendance controls are
+available to staff while student and guardian views are read-only. Editing
+hostels/branches, guardian-link setup forms, payments, bookings, maintenance,
+and biometric scanner integration are not implemented.
 
 Database schema changes belong in Alembic migrations under
 `backend/alembic/versions/`; the app does not create tables on startup.

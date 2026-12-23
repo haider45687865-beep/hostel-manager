@@ -1,9 +1,8 @@
 # Hostel Manager
 
 Hostel Manager is a monorepo containing an independent Next.js frontend and
-FastAPI backend. The backend currently provides authentication endpoints backed
-by PostgreSQL; its existing auth implementation and Alembic migration history
-are preserved.
+FastAPI backend. The backend provides authentication plus tenant-scoped hostel,
+branch, room/bed, student/guardian, and attendance APIs backed by PostgreSQL.
 
 ## Technology stack
 
@@ -63,6 +62,7 @@ and Docker Compose.
 
    ```bash
    docker compose up -d db
+   docker compose --profile admin run --rm db-setup
    (cd backend && pdm run alembic upgrade head)
    (cd backend && pdm run uvicorn app.main:app --reload)
    ```
@@ -97,9 +97,10 @@ Start the full local stack:
 ```bash
 cp .env.example .env
 docker compose up -d --build db
-docker compose run --build --rm backend alembic upgrade head
+docker compose --profile admin run --rm db-setup
+docker compose --profile migration run --build --rm migrations
 docker compose --profile bootstrap run --build --rm admin-bootstrap
-docker compose up --build
+docker compose up --build -d
 ```
 
 The PostgreSQL data is stored in the named `postgres_data` volume. The backend
@@ -109,10 +110,6 @@ Set a unique `INITIAL_ADMIN_PASSWORD` of at least 12 characters in the root
 `.env` before running the one-shot bootstrap profile. It creates the configured
 admin after migration and is deliberately not started automatically.
 
-```bash
-docker compose run --rm backend alembic upgrade head
-```
-
 The development Compose file publishes the API and frontend on ports 8000 and
 3000, respectively. It also exposes PostgreSQL on localhost:5432 for local
 development tools.
@@ -121,7 +118,8 @@ Production overrides are available but do not deploy anything:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d db
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --build --rm backend alembic upgrade head
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile admin run --rm db-setup
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile migration run --build --rm migrations
 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile bootstrap run --build --rm admin-bootstrap
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 ```
@@ -141,7 +139,7 @@ running the bootstrap profile.
   the initial admin password is intentionally blank.
 - `backend/.env.example`: FastAPI settings for running the backend outside
   Docker.
-- `frontend/.env.example`: browser-v/docsisible API base URL.
+- `frontend/.env.example`: browser-visible API base URL.
 
 Actual `.env` files are ignored by Git. Variables prefixed with
 `NEXT_PUBLIC_` are embedded in client-side JavaScript at build time; they must
@@ -158,7 +156,9 @@ pdm run alembic revision --autogenerate -m "describe change"
 ```
 
 Review generated migrations before committing them. The application does not
-create tables at startup. See [the database guide](docs/database.md).
+create tables at startup. The runtime database account is a non-superuser role
+with RLS enforced; migrations and one-time super-admin provisioning use
+`MIGRATION_DATABASE_URL`. See [the database guide](docs/database.md).
 
 ## Testing and checks
 
@@ -173,7 +173,8 @@ make compose-config
 `make test` runs the backend suite in `backend/tests/` and frontend tests in
 `frontend/tests/`. `make typecheck` checks Python and TypeScript in one command.
 GitHub Actions workflows are organized by check type; container integration
-also validates Compose configuration, migrations, and API health.
+also validates Compose configuration, PostgreSQL RLS, migrations, and API
+health.
 
 ## Documentation
 

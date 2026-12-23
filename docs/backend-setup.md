@@ -22,6 +22,7 @@ cd backend
 pdm install -G test
 cd ..
 docker compose up -d db
+docker compose --profile admin run --rm db-setup
 cd backend
 pdm run alembic upgrade head
 pdm run uvicorn app.main:app --reload
@@ -42,8 +43,10 @@ characters) in `backend/.env`. From this directory, run:
 pdm run python scripts/create_initial_admin.py
 ```
 
-The script creates the account with the `admin` role and is safe to rerun. It
+The script creates the account with the `super_admin` role and is safe to rerun. It
 does not overwrite an existing account or change its password.
+It requires the privileged `MIGRATION_DATABASE_URL`; do not provide this
+credential to the backend runtime service.
 
 ## Database changes
 
@@ -55,7 +58,9 @@ pdm run alembic upgrade head
 ```
 
 Review generated migration files before applying them. The application does not
-create tables at startup; see the [database guide](database.md).
+create tables at startup. `DATABASE_URL` is the non-superuser runtime
+connection, and Alembic prefers `MIGRATION_DATABASE_URL`. See the
+[database guide](database.md) for role provisioning and PostgreSQL RLS.
 
 ## Tests and lint
 

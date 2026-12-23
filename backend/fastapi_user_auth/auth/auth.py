@@ -40,7 +40,7 @@ from starlette.websockets import WebSocket
 from ..utils.sqlachemy_adapter import Adapter
 from .backends.base import BaseTokenStore
 from .backends.db import DbTokenStore
-from .models import BaseUser, CasbinRule, LoginHistory, Role, User
+from .models import BaseUser, CasbinRule, LoginHistory, User, UserRole
 from .schemas import BaseTokenData, UserLoginOut
 
 UserModelT = TypeVar("UserModelT", bound=BaseUser)
@@ -128,20 +128,28 @@ class Auth(Generic[UserModelT]):
         return user_identity
 
     async def has_role_for_user(self, identity: str, roles: Union[str, Sequence[str]], is_any: bool = True) -> bool:
-        identity = "u:" + identity
         if isinstance(roles, str):
             roles = [roles]
-        if identity == "u:root" and "root" in roles:  # 默认root用户拥有root角色
-            return True
-        for role in roles:
-            if not role:
-                continue
-            ret = await self.enforcer.has_role_for_user(identity, "r:" + role)
-            if is_any and ret:
-                return True
-            elif not is_any and not ret:
-                return False
-        return not is_any
+        try:
+            requested_roles = {UserRole(role) for role in roles if role}
+        except ValueError:
+            return False
+        if not requested_roles:
+            return not is_any
+
+        user = await self.db.async_scalar(
+            select(self.user_model).where(
+                self.user_model.username == identity,
+                self.user_model.is_active == True,  # noqa E712
+                self.user_model.delete_time == None,  # noqa E711
+            )
+        )
+        if user is None:
+            return False
+        effective_roles = {UserRole(user.role)}
+        if UserRole.SUPER_ADMIN in effective_roles:
+            effective_roles.add(UserRole.ADMIN)
+        return bool(effective_roles & requested_roles) if is_any else requested_roles <= effective_roles
 
     async def has_role(self, request: Request, *, roles: Union[str, Sequence[str]]) -> bool:
         """判断当前用户是否拥有指定角色,拥有任意一个角色即返回True"""
@@ -253,39 +261,35 @@ class Auth(Generic[UserModelT]):
 
         return decorator
 
-    def _create_role_user_sync(self, session: Session, role_key: str = "root") -> User:
-        # create admin role
-        role = session.scalar(select(Role).where(Role.key == role_key))
-        if not role:
-            role = Role(key=role_key, name=f"{role_key} role")
-            session.add(role)
-            session.flush()
-
-        # create admin user
-        user = session.scalar(select(self.user_model).where(self.user_model.username == role_key))
+    def _create_role_user_sync(
+        self,
+        session: Session,
+        role_key: str = UserRole.SUPER_ADMIN.value,
+        username: str = None,
+    ) -> User:
+        role = UserRole(role_key)
+        username = username or role.value
+        user = session.scalar(select(self.user_model).where(self.user_model.username == username))
         if not user:
             user = self.user_model(
-                username=role_key,
-                password=self.pwd_context.hash(role_key),
+                username=username,
+                password=self.pwd_context.hash(username),
+                role=role,
             )
             session.add(user)
             session.flush()
-        # create casbin rule
-        rule = session.scalar(
-            select(CasbinRule).where(
-                CasbinRule.ptype == "g",
-                CasbinRule.v0 == "u:" + role_key,
-                CasbinRule.v1 == "r:" + role_key,
-            )
-        )
-        if not rule:
-            rule = CasbinRule(ptype="g", v0="u:" + role_key, v1="r:" + role_key)
-            session.add(rule)
-            session.flush()
+        elif user.role != role:
+            raise ValueError(f"User {username!r} already exists with a different role.")
         return user
 
-    async def create_role_user(self, role_key: str = "root", commit: bool = True) -> User:
-        user = await self.db.async_run_sync(self._create_role_user_sync, role_key)
+    async def create_role_user(
+        self,
+        role_key: str = UserRole.SUPER_ADMIN.value,
+        username: str = None,
+        commit: bool = True,
+    ) -> User:
+        UserRole(role_key)
+        user = await self.db.async_run_sync(self._create_role_user_sync, role_key, username)
         if commit:
             await self.db.async_commit()
         return user

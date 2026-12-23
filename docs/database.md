@@ -7,37 +7,72 @@ PostgreSQL is the application database. The backend uses the existing
 `fastapi_user_auth` package. Model registration is centralized through
 `backend/app/db/models.py`.
 
-The authentication schema contains users, roles, and database-backed tokens.
+The authentication schema contains users with a constrained role value and
+database-backed tokens.
 The browser receives a random token, but the database stores only its SHA-256
 digest. Migration `20261222_0004` converts existing token rows in place so
 their sessions remain usable after the updated backend is deployed. Downgrading
 that migration deletes token rows because the original tokens cannot be
 recovered.
 
-Each user has an optional `role_id` foreign key to `auth_role.id`, so the
-current model supports at most one role per user. The migrations seed the
-`admin`, `manager`, `student`, and `parent_guardian` role catalog. Legacy
-single-role Casbin assignments are copied to `role_id` by the third migration;
-users without an assignment remain unassigned. That migration removes the
-Casbin-rule and login-history tables. No hostel-specific student, room,
-booking, payment, or maintenance models exist yet; add their models and schema
-changes when those features are implemented.
+Each user stores exactly one role directly in `auth_user.role`. The value is
+restricted by the Python `UserRole` enum and a database check constraint to
+`super_admin`, `admin`, `manager`, `student`, or `parent_guardian`. Migration
+`20261223_0005` copies each assigned role from the old role catalog, assigns
+`student` to users who previously had no role, and drops the `auth_role` table
+and `role_id` foreign key. It stops before changing the schema if an assigned
+user has an unsupported legacy role. The initial-admin provisioning scripts
+assign `super_admin`; existing admin accounts remain `admin` until explicitly
+changed.
 
-Back up the database before applying the third migration: login-history rows
-and Casbin permission policies are discarded. The migration stops rather than
-choosing a role if an existing user has multiple distinct role assignments or
-an assignment to a role missing from the catalog.
+Legacy single-role Casbin assignments were copied to `role_id` by the third
+migration; the fifth migration then copies those values to `auth_user.role`.
+The third migration also removes the Casbin-rule and login-history tables.
+
+Migration `20261223_0006` creates hostel ownership, branches, rooms, beds,
+student profiles, guardian/student links, attendance records, and attendance
+audit records. Bookings, payments, and maintenance models are not implemented.
+It adds PostgreSQL row-level security policies for these tables and
+`auth_user`. Super-admins can access all tenants, admins are scoped to
+their hostel, managers to their assigned branch, students to their own
+assigned data, and guardians to linked children. Student attendance writes
+are denied; only staff can create or correct attendance. SQLite does not
+enforce these PostgreSQL policies, so cross-tenant integration checks must
+run against PostgreSQL.
+
+Room capacity and occupancy are derived at request time from bed rows:
+`capacity` is the number of beds, `occupied_beds` counts beds with an assigned
+student, and `available_beds` is the difference. Staff room responses include
+those counts and an `occupancy_status` of `empty`, `partially_occupied`, or
+`full`; the `/rooms` endpoint accepts the same status as an optional filter.
+Student and guardian responses do not include aggregate occupancy metadata.
+
+The backend runtime must connect as the dedicated `APP_DB_USER`, configured
+with `NOSUPERUSER` and `NOBYPASSRLS`. The PostgreSQL initialization script and
+the `db-setup` Compose profile provision its grants. `DATABASE_URL` is the
+runtime connection; `MIGRATION_DATABASE_URL` is reserved for migrations and
+one-time super-admin provisioning. Do not configure the application service
+with the migration/owner credential: PostgreSQL superusers and roles with
+`BYPASSRLS` ignore row-level security.
+
+Back up the database before applying migrations that discard data. Migration
+`20261222_0003` removes login-history rows and Casbin permission policies; the
+role migration preserves assigned supported roles but assigns unassigned
+users to `student`. Downgrading `20261223_0005` is blocked while any user has
+`super_admin`, as that role does not exist in the legacy catalog.
 
 ## Configuration
 
-Set `DATABASE_URL` in the backend environment. Local processes use a URL with
-`localhost:5432`; the backend container uses the Compose database hostname
-`db`. The root `.env.example` is for local development only. Production
-credentials and database URLs must come from a secure external environment.
+Set both `DATABASE_URL` and `MIGRATION_DATABASE_URL` in the backend
+environment. Local processes use URLs with `localhost:5432`; the backend
+container uses the Compose database hostname `db`. The root `.env.example` is
+for local development only. Production credentials and database URLs must
+come from a secure external environment.
 
 ## Applying and creating migrations
 
-Run Alembic from `backend/` so `alembic.ini` and the `app` package resolve:
+Run Alembic from `backend/` so `alembic.ini` and the `app` package resolve.
+Alembic prefers `MIGRATION_DATABASE_URL`:
 
 ```bash
 pdm run alembic current
@@ -45,10 +80,11 @@ pdm run alembic upgrade head
 pdm run alembic revision --autogenerate -m "describe change"
 ```
 
-With Docker Compose, use:
+With Docker Compose, provision the runtime role and run migrations using:
 
 ```bash
-docker compose run --rm backend alembic upgrade head
+docker compose --profile admin run --rm db-setup
+docker compose --profile migration run --build --rm migrations
 ```
 
 Inspect every generated migration and test both upgrade and downgrade behavior

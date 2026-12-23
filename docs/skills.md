@@ -54,6 +54,30 @@ request.
    requests and enforce idempotency at the server/database boundary.
 5. Update the schema and feature documentation under `docs/`.
 
+The attendance mark endpoint currently has no idempotency-key contract. Do not
+add automatic retries for it; document this limitation until a server-side
+deduplication design and its concurrency tests are implemented.
+
+## Authentication cookie scope regression
+
+The browser auth token is an HTTP-only `Authorization` cookie. Keep its path
+at `/api/v1` so the browser sends it to protected domain routes as well as
+`/auth/me`; do not store the token in JavaScript, URLs, or logs. When changing
+cookie settings or auth routing:
+
+1. Preserve `SameSite=Lax`, the configured token TTL, and `Secure` in
+   production. Login and logout must expire the legacy `/api/v1/auth` cookie.
+2. Keep `/auth/me` migration limited to requests authenticated by the legacy
+   cookie; an explicit `Authorization` header should not be replaced by a new
+   cookie.
+3. Run `cd backend && .venv/bin/pytest tests/test_auth_cookie_scope.py` and
+   `cd frontend && npm test`. The backend tests check cookie attributes,
+   legacy-path migration/cleanup, logout revocation, and that token values are
+   not included in the public login response.
+4. For browser investigation, confirm the `/api/v1/auth/me` request succeeds
+   and that the cookie path covers the requested API endpoint. Never copy or
+   report the cookie value.
+
 ## Frontend route and API changes
 
 1. Follow [the frontend agent guide](../frontend/AGENTS.md), including checking the
