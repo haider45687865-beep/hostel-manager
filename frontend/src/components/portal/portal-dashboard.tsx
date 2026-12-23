@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, getCurrentUser, PortalUser, signOut } from "@/services/api";
+import HostelWorkspace from "@/components/portal/hostel-workspace";
 
-type RoleKey = "admin" | "manager" | "student" | "parent_guardian";
+type RoleKey = "super_admin" | "admin" | "manager" | "student" | "parent_guardian";
 
 const roleLabels: Record<RoleKey, string> = {
+  super_admin: "Super administrator",
   admin: "Administrator",
   manager: "Manager",
   student: "Student",
@@ -15,16 +17,19 @@ const roleLabels: Record<RoleKey, string> = {
 };
 
 const roleNavigation: Record<RoleKey, string[]> = {
-  admin: ["Overview", "Residents", "Rooms", "Bookings", "Payments", "Maintenance", "Notices", "Team & roles"],
-  manager: ["Overview", "Residents", "Rooms", "Bookings", "Payments", "Maintenance", "Notices"],
-  student: ["Overview", "My room", "Payments", "Maintenance", "Notices"],
-  parent_guardian: ["Overview", "My student", "Payments", "Maintenance", "Notices"],
+  super_admin: ["Overview", "Branches", "Rooms", "Attendance", "Residents", "Bookings", "Payments", "Maintenance", "Notices", "Team & roles"],
+  admin: ["Overview", "Branches", "Rooms", "Attendance", "Residents", "Bookings", "Payments", "Maintenance", "Notices", "Team & roles"],
+  manager: ["Overview", "Branches", "Rooms", "Attendance", "Residents", "Bookings", "Payments", "Maintenance", "Notices"],
+  student: ["Overview", "My room", "Attendance", "Payments", "Maintenance", "Notices"],
+  parent_guardian: ["Overview", "My student", "Attendance", "Payments", "Maintenance", "Notices"],
 };
 
-const rolePriority: RoleKey[] = ["admin", "manager", "student", "parent_guardian"];
+const rolePriority: RoleKey[] = ["super_admin", "admin", "manager", "student", "parent_guardian"];
 
 const navigationIcons: Record<string, string> = {
   Overview: "⌂",
+  Branches: "⌂",
+  Attendance: "◷",
   Residents: "♙",
   Rooms: "▦",
   Bookings: "↗",
@@ -40,6 +45,12 @@ const summaryByRole: Record<
   RoleKey,
   { label: string; meta: string; icon: string; tone: string }[]
 > = {
+  super_admin: [
+    { label: "Residents", meta: "Resident records will appear here", icon: "♙", tone: "lavender" },
+    { label: "Rooms", meta: "Room inventory is not connected yet", icon: "⌂", tone: "peach" },
+    { label: "Bookings", meta: "Booking activity will show here", icon: "↗", tone: "mint" },
+    { label: "Open requests", meta: "Maintenance data will show here", icon: "✳", tone: "blue" },
+  ],
   admin: [
     { label: "Residents", meta: "Resident records will appear here", icon: "♙", tone: "lavender" },
     { label: "Rooms", meta: "Room inventory is not connected yet", icon: "⌂", tone: "peach" },
@@ -68,6 +79,12 @@ const summaryByRole: Record<
 
 function isRoleKey(role: string): role is RoleKey {
   return role in roleLabels;
+}
+
+function isWorkspaceSection(
+  section: string,
+): section is "Attendance" | "Branches" | "Residents" | "Rooms" | "My room" | "My student" {
+  return ["Attendance", "Branches", "Residents", "Rooms", "My room", "My student"].includes(section);
 }
 
 function formatName(user: PortalUser) {
@@ -303,6 +320,10 @@ export default function PortalDashboard() {
             <span className="portal-role-pill">{roleLabels[activeRole]}</span>
           </div>
 
+          {isWorkspaceSection(activeSection) ? (
+            <HostelWorkspace section={activeSection} role={activeRole} />
+          ) : (
+            <>
           <div className="portal-welcome-banner">
             <div className="welcome-copy">
               <span className="welcome-pill"><span /> YOUR {roleLabels[activeRole].toUpperCase()} SPACE</span>
@@ -362,6 +383,8 @@ export default function PortalDashboard() {
               </button>
             </section>
           </div>
+            </>
+          )}
           <footer className="portal-footer">
             <span>Made for the place you call home.</span>
             <span>Hostel portal <i /> {roleLabels[activeRole]}</span>

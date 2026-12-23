@@ -4,7 +4,9 @@ from typing import AsyncIterator, Dict
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
+from app.api.routes.attendance import router as attendance_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.hostels import router as hostels_router
 from app.core.config import settings
 from app.db.session import database
 
@@ -27,6 +29,8 @@ app.add_middleware(
 )
 app.add_middleware(database.asgi_middleware)
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["auth"])
+app.include_router(hostels_router, prefix="/api/v1", tags=["hostels", "rooms", "students"])
+app.include_router(attendance_router, prefix="/api/v1", tags=["attendance"])
 
 
 @app.get("/health", tags=["health"])

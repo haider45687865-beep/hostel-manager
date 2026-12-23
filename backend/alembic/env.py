@@ -10,18 +10,19 @@ from app.core.config import settings
 from app.db import models  # noqa: F401
 
 config = context.config
+database_url = settings.migration_database_url or settings.database_url
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = MetaData()
 for table in SQLModel.metadata.tables.values():
-    if table.name not in {"auth_casbin_rule", "auth_login_history"}:
+    if table.name not in {"auth_casbin_rule", "auth_login_history", "auth_role"}:
         table.to_metadata(target_metadata)
 
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=settings.database_url,
+        url=database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -39,7 +40,7 @@ def do_run_migrations(connection) -> None:
 
 async def run_async_migrations() -> None:
     section = config.get_section(config.config_ini_section, {})
-    section["sqlalchemy.url"] = settings.database_url
+    section["sqlalchemy.url"] = database_url
     connectable = async_engine_from_config(
         section,
         prefix="sqlalchemy.",

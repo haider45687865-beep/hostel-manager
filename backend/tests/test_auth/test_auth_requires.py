@@ -29,13 +29,18 @@ def setup(logins: UserClient):
         return request.user
 
     @app.get("/auth/vip_roles")
-    @auth.requires(["vip"])
+    @auth.requires(["manager"])
     def vip_roles(request: Request):
         return request.user
 
     @app.get("/auth/admin_or_vip_roles")
-    @auth.requires(roles=["admin", "vip"])
+    @auth.requires(roles=["admin", "manager"])
     def admin_or_vip_roles(request: Request):
+        return request.user
+
+    @app.get("/auth/super_admin_roles")
+    @auth.requires("super_admin")
+    def super_admin_roles(request: Request):
         return request.user
 
     # auth async decorator
@@ -102,7 +107,7 @@ def test_router_userinfo(logins: UserClient):
         assert data["detail"] == "Forbidden"
 
 
-@pytest.mark.parametrize("logins", ["admin"], indirect=True)
+@pytest.mark.parametrize("logins", ["admin", "super_admin"], indirect=True)
 @pytest.mark.parametrize("inactive_field", ["is_active", "delete_time"])
 def test_inactive_or_deleted_user_cannot_authenticate(logins: UserClient, inactive_field: str):
     with sync_db.session_maker() as session:
@@ -137,6 +142,7 @@ path_all = {
     "/auth/admin_roles",
     "/auth/vip_roles",
     "/auth/admin_or_vip_roles",
+    "/auth/super_admin_roles",
     # auth depend
     "/auth/admin_roles_depend_1",
     "/auth/admin_roles_depend_2",
@@ -153,6 +159,8 @@ path_admin_auth = {
     "/auth/admin_roles_depend_2",
     "/auth/admin_roles_async",
 }
+
+path_super_admin_auth = path_admin_auth | {"/auth/super_admin_roles"}
 
 path_vip_auth = {
     "/auth/user",
@@ -187,6 +195,15 @@ def test_admin_forbidden(logins: UserClient, path):
     response = logins.client.get(path)
     data = response.json()
     assert data["detail"] == "Forbidden"
+
+
+@pytest.mark.parametrize("logins", ["super_admin"], indirect=True)
+@pytest.mark.parametrize("path", list(path_super_admin_auth))
+def test_super_admin_auth(logins: UserClient, path):
+    response = logins.client.get(path)
+    data = response.json()
+    assert data["id"] == logins.user.id
+    assert data["username"] == logins.user.username
 
 
 @pytest.mark.parametrize("logins", ["vip"], indirect=True)

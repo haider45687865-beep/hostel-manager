@@ -32,6 +32,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PDM
+        run: python -m pip install pdm==2.30.0
+      - name: Install backend test dependencies
+        run: cd backend && pdm install -G test
       - name: Configure local environment
         run: cp .env.example .env
       - name: Validate development Compose configuration
@@ -41,7 +48,10 @@ jobs:
           PROD_POSTGRES_DB: hostel_manager_ci
           PROD_POSTGRES_USER: hostel_manager_ci
           PROD_POSTGRES_PASSWORD: ci-only-password
-          PROD_DATABASE_URL: postgresql+asyncpg://hostel_manager_ci:ci-only-password@db:5432/hostel_manager_ci
+          PROD_APP_DB_USER: hostel_manager_ci_app
+          PROD_APP_DB_PASSWORD: app-ci-only-password
+          PROD_DATABASE_URL: postgresql+asyncpg://hostel_manager_ci_app:app-ci-only-password@db:5432/hostel_manager_ci
+          PROD_MIGRATION_DATABASE_URL: postgresql+asyncpg://hostel_manager_ci:ci-only-password@db:5432/hostel_manager_ci
           PROD_CORS_ORIGINS: '["http://localhost:3000"]'
           PROD_NEXT_PUBLIC_API_URL: https://api.example.invalid/api/v1
         run: >-
@@ -50,8 +60,12 @@ jobs:
       - name: Start database and apply migrations
         run: |
           docker compose up --build --detach --wait --wait-timeout 120 db
-          docker compose run --build --rm \
-            backend alembic upgrade head
+          docker compose --profile admin run --rm db-setup
+          docker compose --profile migration run --build --rm migrations
+      - name: Verify PostgreSQL row-level access
+        env:
+          HOSTEL_RLS_ADMIN_URL: postgresql+asyncpg://hostel_manager:hostel_manager_dev_only@127.0.0.1:5432/hostel_manager
+        run: cd backend && pdm run pytest tests/integration/test_postgres_rls.py
       - name: Start application stack
         run: docker compose up --build --detach --wait --wait-timeout 240
       - name: Check API

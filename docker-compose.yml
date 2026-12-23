@@ -5,10 +5,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-hostel_manager}
       POSTGRES_USER: ${POSTGRES_USER:-hostel_manager}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hostel_manager_dev_only}
+      APP_DB_USER: ${APP_DB_USER:-hostel_manager_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-hostel_manager_app_dev_only}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         - CMD-SHELL
@@ -18,13 +21,32 @@ services:
       retries: 10
       start_period: 5s
 
+  db-setup:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/opt/postgres-init/01-app-role.sh"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hostel_manager}
+      POSTGRES_USER: ${POSTGRES_USER:-hostel_manager}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-hostel_manager_dev_only}
+      APP_DB_USER: ${APP_DB_USER:-hostel_manager_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-hostel_manager_app_dev_only}
+      PGHOST: db
+      PGPORT: 5432
+    volumes:
+      - ./infrastructure/docker/postgres/init/01-app-role.sh:/opt/postgres-init/01-app-role.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - admin
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
+      DATABASE_URL: postgresql+asyncpg://${APP_DB_USER:-hostel_manager_app}:${APP_DB_PASSWORD:-hostel_manager_app_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
       CORS_ORIGINS: "${CORS_ORIGINS:-[\"http://localhost:3000\",\"http://127.0.0.1:3000\"]}"
       AUTH_TOKEN_TTL_SECONDS: ${AUTH_TOKEN_TTL_SECONDS:-259200}
     ports:
@@ -50,7 +72,7 @@ services:
     command: ["python", "scripts/create_initial_admin.py"]
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
       INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin@heaven.ai}
       INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-admin@heaven.ai}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
@@ -59,6 +81,19 @@ services:
         condition: service_healthy
     profiles:
       - bootstrap
+
+  migrations:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - migration
 
   frontend:
     build:

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getCurrentUser, signIn, signOut } from "../src/services/api";
+import { createRoom, getCurrentUser, getRooms, signIn, signOut } from "../src/services/api";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -53,6 +53,51 @@ describe("authentication API", () => {
         name: "ApiError",
         message: "Not authenticated",
         status: 401,
+    });
+  });
+
+  describe("domain API", () => {
+    beforeEach(() => {
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock.mockReset();
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("requests rooms filtered by occupancy status with credentials", async () => {
+      fetchMock.mockResolvedValue(jsonResponse([]));
+
+      await expect(getRooms("partially_occupied")).resolves.toEqual([]);
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/v1\/rooms\?occupancy_status=partially_occupied$/),
+        expect.objectContaining({ credentials: "include" }),
+      );
+    });
+
+    it("creates a room with its bed labels using the credentialed API client", async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ id: 4 }));
+
+      await createRoom(3, {
+        room_number: "101",
+        floor: "1",
+        bed_labels: ["A", "B"],
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/v1\/branches\/3\/rooms$/),
+        expect.objectContaining({
+          method: "POST",
+          credentials: "include",
+          body: JSON.stringify({
+            room_number: "101",
+            floor: "1",
+            bed_labels: ["A", "B"],
+          }),
+        }),
+      );
     });
   });
 
