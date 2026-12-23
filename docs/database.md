@@ -63,11 +63,23 @@ users to `student`. Downgrading `20261223_0005` is blocked while any user has
 
 ## Configuration
 
-Set both `DATABASE_URL` and `MIGRATION_DATABASE_URL` in the backend
-environment. Local processes use URLs with `localhost:5432`; the backend
-container uses the Compose database hostname `db`. The root `.env.example` is
-for local development only. Production credentials and database URLs must
-come from a secure external environment.
+Set `DATABASE_URL` to the pooled Neon URL for runtime traffic and
+`MIGRATION_DATABASE_URL` to the direct, unpooled URL for Alembic and
+one-time administrator provisioning. If the deployment provides Neon's
+`DATABASE_URL_UNPOOLED` variable instead, the backend uses it as the migration
+URL. Standard Neon `postgresql://` strings are normalized for the asyncpg
+driver, including Neon's `sslmode` and `channel_binding` query parameters.
+
+The root `.env.local` is the Neon CLI's local production-branch connection
+file. Backend-specific credentials belong in ignored `backend/.env.production`
+and `backend/.env.staging` files for local operations, or in the deployment
+platform's secret manager. Never commit either file. Local Compose settings
+remain separate and use `localhost:5432` or the Compose `db` hostname.
+
+The `staging` Neon branch is a persistent copy of `production`; other new
+non-default branches created through `neon checkout` expire after seven days.
+Use staging URLs with `DATABASE_URL` and `MIGRATION_DATABASE_URL` in staging
+deployments, and production URLs only for production.
 
 ## Applying and creating migrations
 
@@ -87,9 +99,14 @@ docker compose --profile admin run --rm db-setup
 docker compose --profile migration run --build --rm migrations
 ```
 
-Inspect every generated migration and test both upgrade and downgrade behavior
-before applying changes to important data. Never edit an already-applied
-migration; create a new revision instead.
+Writing a migration file does not run it on Neon. The FastAPI startup command
+does not run Alembic, and normal app deployment does not apply schema changes
+unless its release pipeline explicitly invokes `alembic upgrade head`. Run
+migrations against staging first, verify the application, then run them against
+production as a separate, reviewed release step. Always use the direct
+unpooled migration URL. Inspect generated migrations and test upgrade and
+downgrade behavior before applying changes to important data. Never edit an
+already-applied migration; create a new revision instead.
 
 The FastAPI lifespan does not call `create_all()`. A fresh database must be
 migrated before database-backed routes are used.
