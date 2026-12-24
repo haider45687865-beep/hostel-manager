@@ -61,9 +61,12 @@ alias resolves into `frontend/src/`. The current reusable UI is in
 `frontend/src/services/`. Add further feature, hook, library, type, or utility
 modules only when real functionality calls for them.
 
-`NEXT_PUBLIC_API_URL` is compiled into browser code at build time. It must name
-an API origin reachable from a user's browser (for example
-`http://localhost:8000/api/v1` for local Compose), not a Docker network alias.
+`NEXT_PUBLIC_API_URL` is compiled into browser code at build time. Prefer the
+same-origin path `/api/v1`, which Next.js rewrites to `BACKEND_ORIGIN` (local
+default `http://localhost:8000`). Direct browser URLs such as
+`http://localhost:8000/api/v1` still work when the frontend and API share a
+host spelling. Do not put a Docker-network-only hostname in
+`NEXT_PUBLIC_API_URL`.
 
 ## Backend
 
@@ -110,15 +113,15 @@ Database schema changes belong in Alembic migrations under
 ## Local service topology
 
 ```text
-Browser ── localhost:3000 ── Next.js frontend
-   │
-   └────── localhost:8000 ── FastAPI backend ── db:5432 ── PostgreSQL
+Browser ── localhost:3000 ── Next.js frontend ── /api/v1 rewrite ── FastAPI :8000 ── db:5432
 ```
 
-The frontend browser calls the host-published API URL. Only containers use
-Compose service DNS (`db`) for backend-to-database connections. Compose waits
-for PostgreSQL health before starting the API and uses a named volume for
-database persistence.
+The browser calls `/api/v1` on the frontend origin by default; Next.js
+rewrites those requests to the FastAPI process. Compose still publishes the
+API on localhost:8000 for local tools. Only containers use Compose service
+DNS (`db`) for backend-to-database connections. Compose waits for PostgreSQL
+health before starting the API and uses a named volume for database
+persistence.
 
 ## CI
 
@@ -126,4 +129,4 @@ GitHub Actions are organized by check type: lint, tests, typecheck, frontend
 build, and container integration. The lint, test, and typecheck workflows run
 cross-stack Make targets; container integration validates both Compose
 configurations, applies migrations, and checks API health. No workflow deploys
-to production.
+to production; see [deployment.md](deployment.md).

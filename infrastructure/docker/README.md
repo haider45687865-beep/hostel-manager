@@ -3,8 +3,9 @@
 Each application owns its Dockerfile and build context:
 
 - `backend/Dockerfile` packages the FastAPI application and Python dependencies.
-- `frontend/Dockerfile` builds Next.js with `NEXT_PUBLIC_API_URL` as a build
-  argument.
+- `frontend/Dockerfile` builds Next.js with `NEXT_PUBLIC_API_URL` and
+  `BACKEND_ORIGIN` as build arguments. `/api/v1` is rewritten to
+  `BACKEND_ORIGIN` so the auth cookie stays on the frontend origin.
 - The root Compose files own the shared PostgreSQL, backend, and frontend
   service topology.
 - The `admin-bootstrap` service is available only through the `bootstrap`

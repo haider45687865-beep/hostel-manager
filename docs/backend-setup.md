@@ -30,7 +30,8 @@ pdm run uvicorn app.main:app --reload
 
 The API is available at `http://localhost:8000`; OpenAPI docs are at `/docs`,
 and `/health` is the liveness endpoint. Start the frontend separately from
-`../frontend`; its `NEXT_PUBLIC_API_URL` must be reachable by the browser.
+`../frontend`. Same-origin `/api/v1` is rewritten to this process; see
+[the deployment guide](deployment.md) for Neon/Render/Netlify.
 
 Use `pdm run python -m app.cli` to provision the initial root account
 interactively. It rejects duplicate setup and never uses a default password.

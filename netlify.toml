@@ -1,0 +1,12 @@
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Netlify auto-updates this OpenNext adapter unless a version is pinned in
+# frontend/package.json. It is required for Next.js rewrites and SSR.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

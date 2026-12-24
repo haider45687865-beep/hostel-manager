@@ -38,8 +38,9 @@ CI is organized by check type, not by application stack:
 The shared setup is in `.github/actions/setup-monorepo/action.yml`. If a
 dependency manifest, toolchain version, Make target, or check command changes,
 update the setup action/workflow filters as needed and verify the corresponding
-local command. Do not add production deployment behavior without an explicit
-request.
+local command. Do not add production deployment behavior to GitHub Actions without an
+explicit request. Manual Neon, Render, and Netlify steps live in
+[deployment.md](deployment.md).
 
 ## Backend schema and authorization changes
 
@@ -67,6 +68,9 @@ cookie settings or auth routing:
 
 1. Preserve `SameSite=Lax`, the configured token TTL, and `Secure` in
    production. Login and logout must expire the legacy `/api/v1/auth` cookie.
+   Cross-site Netlify/Render deploys must keep the Next.js `/api/v1` rewrite
+   to `BACKEND_ORIGIN` (or a shared parent domain); do not point
+   `NEXT_PUBLIC_API_URL` at a different site.
 2. Keep `/auth/me` migration limited to requests authenticated by the legacy
    cookie; an explicit `Authorization` header should not be replaced by a new
    cookie.

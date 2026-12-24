@@ -15,7 +15,10 @@ HTTP-only cookie. The `Authorization` cookie uses `Path=/api/v1`, `SameSite=Lax`
 and the configured `AUTH_TOKEN_TTL_SECONDS`; it is marked `Secure` only when
 `APP_ENV=production`. Its path covers both authentication and protected domain
 routes such as attendance, branches, rooms, and students. CORS origins are
-configured through `CORS_ORIGINS` and must match the frontend origin exactly.
+configured through `CORS_ORIGINS` and must match the frontend origin exactly
+for direct browser-to-API calls. Split Netlify/Render hosts cannot share this
+cookie; the Next.js app rewrites `/api/v1` to `BACKEND_ORIGIN` so the browser
+stays on the frontend origin. Login is not rate-limited in application code.
 
 The `/auth/me` response also migrates the former `/api/v1/auth` cookie path to
 `/api/v1`, so existing sessions can continue working without a forced login.

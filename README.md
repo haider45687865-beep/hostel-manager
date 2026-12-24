@@ -29,7 +29,8 @@ branch, room/bed, student/guardian, and attendance APIs backed by PostgreSQL.
 │   └── public/              # Static assets
 ├── infrastructure/docker/   # Container build and operation notes
 ├── docker-compose.yml       # Local development stack
-└── docker-compose.prod.yml  # Production-oriented Compose overrides
+├── docker-compose.prod.yml  # Production-oriented Compose overrides
+└── netlify.toml             # Netlify frontend build and Next.js adapter
 ```
 
 Application code is not duplicated to fill out planned feature directories.
@@ -74,11 +75,12 @@ and Docker Compose.
    ```
 
 The frontend is at <http://localhost:3000>, the API at <http://localhost:8000>,
-and API docs at <http://localhost:8000/docs>. The frontend's
-`NEXT_PUBLIC_API_URL` is a browser-facing URL; use `localhost` (or another
-browser-reachable host), not the Compose-only `backend` service name. Use the
-same host spelling for the frontend and API (both `localhost` locally) so the
-browser sends the `SameSite=Lax` auth cookie.
+and API docs at <http://localhost:8000/docs>. The frontend defaults to
+`NEXT_PUBLIC_API_URL=/api/v1` and rewrites that path to `BACKEND_ORIGIN`
+(`http://localhost:8000` locally) so the `SameSite=Lax` auth cookie stays on
+the frontend origin. Direct `http://localhost:8000/api/v1` still works if you
+keep the same host spelling (`localhost` vs `127.0.0.1`). Do not put the
+Compose-only `backend` service name in `NEXT_PUBLIC_API_URL`.
 
 To provision the initial root account, use `pdm run python -m app.cli` from
 `backend/`. This command prompts for a password and does not create a default
@@ -126,8 +128,9 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 
 Set the `PROD_*` variables required by `docker-compose.prod.yml` in a secure
 environment before using the production configuration. Set
-`PROD_NEXT_PUBLIC_API_URL` to the externally reachable API base URL before
-building the frontend. Run the migration command with the production Compose
+`PROD_NEXT_PUBLIC_API_URL=/api/v1` (and `PROD_BACKEND_ORIGIN` if the API is
+not the Compose `backend` service) so the auth cookie stays on the frontend
+origin. Run the migration command with the production Compose
 files after the database is healthy and before starting the backend. Production
 credentials must be strong, unique, and managed outside the repository.
 Set the `INITIAL_ADMIN_*` values through the deployment secret manager before
@@ -181,6 +184,7 @@ health.
 - [Architecture](docs/architecture.md)
 - [Implementation status and feature boundaries](docs/implementation-status.md)
 - [Database and migrations](docs/database.md)
+- [Neon, Render, and Netlify deployment](docs/deployment.md)
 - [Repository skills and CI checks](docs/skills.md)
 - [AI agent guidance](AGENT.md)
 - [Backend setup](docs/backend-setup.md)

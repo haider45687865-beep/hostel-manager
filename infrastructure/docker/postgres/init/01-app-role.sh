@@ -1,4 +1,9 @@
 #!/bin/sh
+# Local Docker Postgres only. The owner here is a superuser, so NOSUPERUSER
+# and NOBYPASSRLS are allowed. Do not run this against Neon: the Neon owner
+# is not a superuser, and Console-created roles receive neon_superuser
+# (which bypasses RLS). Create the runtime role in the Neon SQL Editor with
+# infrastructure/neon/create-app-role.sql instead.
 set -eu
 
 : "${APP_DB_USER:?APP_DB_USER must be configured}"

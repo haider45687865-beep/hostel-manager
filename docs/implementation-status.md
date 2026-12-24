@@ -13,7 +13,11 @@ changes.
 - Docker Compose provides local development and a production-oriented
   configuration. GitHub Actions validate lint, tests, typechecks, frontend
   build, and container integration. No production deployment workflow is
-  configured.
+  configured; manual Neon, Render, and Netlify steps are in
+  [deployment.md](deployment.md).
+- The Next.js app rewrites `/api/v1` to `BACKEND_ORIGIN` so the `SameSite=Lax`
+  auth cookie stays on the frontend origin (required when Netlify and Render
+  use different hostnames).
 - The frontend currently has login, signup-information, and portal routes,
   shared authentication UI, API client code, and role-aware portal navigation.
 - The backend currently provides the authentication and domain APIs described
@@ -98,6 +102,7 @@ changes.
 The following features remain unimplemented:
 
 - Hostel/branch editing and guardian-link setup forms in the portal
+- Login rate limiting
 - Bookings and booking-based occupancy workflows
 - Payments, invoices, or refunds
 - Maintenance requests and work tracking

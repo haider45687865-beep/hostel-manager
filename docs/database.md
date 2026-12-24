@@ -48,12 +48,15 @@ those counts and an `occupancy_status` of `empty`, `partially_occupied`, or
 Student and guardian responses do not include aggregate occupancy metadata.
 
 The backend runtime must connect as the dedicated `APP_DB_USER`, configured
-with `NOSUPERUSER` and `NOBYPASSRLS`. The PostgreSQL initialization script and
-the `db-setup` Compose profile provision its grants. `DATABASE_URL` is the
-runtime connection; `MIGRATION_DATABASE_URL` is reserved for migrations and
-one-time super-admin provisioning. Do not configure the application service
-with the migration/owner credential: PostgreSQL superusers and roles with
-`BYPASSRLS` ignore row-level security.
+with `NOSUPERUSER` and `NOBYPASSRLS` on local Docker Postgres (where the owner
+is a superuser). On Neon, create that role in the SQL Editor with
+[infrastructure/neon/create-app-role.sql](../infrastructure/neon/create-app-role.sql)
+instead of the Docker init script or the Neon Console; Console-created roles
+receive `neon_superuser` and bypass RLS. `DATABASE_URL` is the runtime
+connection; `MIGRATION_DATABASE_URL` is reserved for migrations and one-time
+super-admin provisioning. Do not configure the application service with the
+migration/owner credential: PostgreSQL superusers and roles with `BYPASSRLS`
+ignore row-level security.
 
 Back up the database before applying migrations that discard data. Migration
 `20261222_0003` removes login-history rows and Casbin permission policies; the
@@ -69,6 +72,10 @@ one-time administrator provisioning. If the deployment provides Neon's
 `DATABASE_URL_UNPOOLED` variable instead, the backend uses it as the migration
 URL. Standard Neon `postgresql://` strings are normalized for the asyncpg
 driver, including Neon's `sslmode` and `channel_binding` query parameters.
+The same normalization applies to Alembic and `scripts/create_initial_admin.py`,
+so `postgresql+asyncpg://...?ssl=require` and `DATABASE_URL_UNPOOLED` are
+accepted. See [the deployment guide](deployment.md) for Neon, Render, and
+Netlify.
 
 The root `.env.local` is the Neon CLI's local production-branch connection
 file. Backend-specific credentials belong in ignored `backend/.env.production`
