@@ -13,7 +13,7 @@ from fastapi_user_auth.auth.models import User, UserRole
 router = APIRouter()
 AUTH_COOKIE_PATH = "/api/v1"
 LEGACY_AUTH_COOKIE_PATH = "/api/v1/auth"
-
+AUTH_TOKEN_TTL_SECONDS = settings.auth_token_ttl_seconds
 
 class LoginRequest(BaseModel):
     username: str
@@ -37,14 +37,20 @@ async def user_response(user: User) -> UserResponse:
 
 
 def _set_auth_cookie(response: Response, token: str) -> None:
-    response.delete_cookie(key="Authorization", path=LEGACY_AUTH_COOKIE_PATH)
+    response.delete_cookie(
+        key="Authorization",
+        path=LEGACY_AUTH_COOKIE_PATH,
+        samesite="none",
+        secure=True,
+    )
+
     response.set_cookie(
         key="Authorization",
         value=f"bearer {token}",
         httponly=True,
-        secure=settings.app_env == "production",
-        samesite="lax",
-        max_age=settings.auth_token_ttl_seconds,
+        secure=True,
+        samesite="none",
+        max_age=AUTH_TOKEN_TTL_SECONDS,
         path=AUTH_COOKIE_PATH,
     )
 
