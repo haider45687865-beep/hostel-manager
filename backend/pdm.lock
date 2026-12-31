@@ -5,7 +5,7 @@
 groups = ["default", "jwt", "redis", "test"]
 strategy = []
 lock_version = "4.6.0"
-content_hash = "sha256:1684b4fc9e1daa6bf3e5ce52efcc6e61b8d56f4f349355f65de1219983cfd6ea"
+content_hash = "sha256:9fb03cc775b86aa9dc304473c97ca2de7a2fd6faf1af3174c1a3eabd04c3a9b9"
 
 [[metadata.targets]]
 requires_python = ">=3.8"

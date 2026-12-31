@@ -47,6 +47,7 @@ dependencies = [
     "casbin>=1.34.0",
     "pydantic-settings>=2.1.0,<3.0",
     "uvicorn[standard]>=0.24.0,<1.0",
+    "greenlet<4,>=3.0",
 ]
 
 [project.urls]
@@ -122,4 +123,3 @@ line-length = 130
 lint = "pre-commit run --all-files"
 test = "pytest"
 typecheck = "mypy --ignore-missing-imports --follow-imports=skip app scripts alembic"
-[tool.pdm.dev-dependencies]
