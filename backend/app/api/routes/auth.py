@@ -15,6 +15,7 @@ AUTH_COOKIE_PATH = "/api/v1"
 LEGACY_AUTH_COOKIE_PATH = "/api/v1/auth"
 AUTH_TOKEN_TTL_SECONDS = settings.auth_token_ttl_seconds
 
+
 class LoginRequest(BaseModel):
     username: str
     password: SecretStr

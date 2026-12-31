@@ -124,3 +124,8 @@ line-length = 130
 lint = "pre-commit run --all-files"
 test = "pytest"
 typecheck = "mypy --ignore-missing-imports --follow-imports=skip app scripts alembic"
+
+[dependency-groups]
+dev = [
+    "black>=24.8.0",
+]
