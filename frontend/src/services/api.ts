@@ -1,3 +1,5 @@
+import { frontendConfig } from "@/services/config";
+
 export interface PortalUser {
   id: number;
   username: string;
@@ -24,6 +26,25 @@ export interface StudentSummary {
   branch_id: number;
   username: string;
   nickname: string | null;
+  is_active?: boolean;
+}
+
+export interface BedSummary {
+  id: number;
+  room_id: number;
+  branch_id: number;
+  label: string;
+  student_user_id: number | null;
+}
+
+export interface StaffSummary {
+  user_id: number;
+  username: string;
+  nickname: string | null;
+  role: string;
+  hostel_id: number | null;
+  branch_id: number | null;
+  title: string;
 }
 
 export interface RoomSummary {
@@ -36,13 +57,7 @@ export interface RoomSummary {
   available_beds: number | null;
   occupancy_status: RoomOccupancyStatus | null;
   is_full: boolean | null;
-  beds: {
-    id: number;
-    room_id: number;
-    branch_id: number;
-    label: string;
-    student_user_id: number | null;
-  }[];
+  beds: BedSummary[];
 }
 
 export type RoomOccupancyStatus = "empty" | "partially_occupied" | "full";
@@ -88,6 +103,23 @@ export interface CreateRoomInput {
   bed_labels: string[];
 }
 
+export interface UpdateRoomInput {
+  room_number?: string;
+  floor?: string | null;
+}
+
+export interface UpdateStudentInput {
+  nickname?: string | null;
+  email?: string | null;
+  password?: string;
+  is_active?: boolean;
+}
+
+export interface UpdateBranchInput {
+  name?: string;
+  address?: string | null;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -98,7 +130,7 @@ export class ApiError extends Error {
   }
 }
 
-const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "/api/v1").replace(/\/$/, "");
+const apiBaseUrl = frontendConfig.apiBaseUrl;
 
 async function request<T>(
   path: string,
@@ -167,19 +199,34 @@ export function updateAttendance(id: number, occurred_at: string) {
   });
 }
 
-export function getStudents() {
-  return request<StudentSummary[]>("/students");
+export function getStudents(branchId?: number) {
+  const query = branchId ? `?branch_id=${branchId}` : "";
+  return request<StudentSummary[]>(`/students${query}`);
 }
 
-export function getRooms(occupancyStatus?: RoomOccupancyStatus) {
-  const query = occupancyStatus
-    ? `?occupancy_status=${encodeURIComponent(occupancyStatus)}`
-    : "";
+export function getRooms(occupancyStatus?: RoomOccupancyStatus, branchId?: number) {
+  const params = new URLSearchParams();
+  if (occupancyStatus) params.set("occupancy_status", occupancyStatus);
+  if (branchId) params.set("branch_id", String(branchId));
+  const query = params.toString() ? `?${params.toString()}` : "";
   return request<RoomSummary[]>(`/rooms${query}`);
 }
 
-export function getBranches() {
-  return request<BranchSummary[]>("/branches");
+export function getBeds(filters?: { branchId?: number; roomId?: number }) {
+  const params = new URLSearchParams();
+  if (filters?.branchId) params.set("branch_id", String(filters.branchId));
+  if (filters?.roomId) params.set("room_id", String(filters.roomId));
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return request<BedSummary[]>(`/beds${query}`);
+}
+
+export function getBranches(hostelId?: number) {
+  const query = hostelId ? `?hostel_id=${hostelId}` : "";
+  return request<BranchSummary[]>(`/branches${query}`);
+}
+
+export function getStaff() {
+  return request<StaffSummary[]>("/staff");
 }
 
 export function getHostels() {
@@ -222,8 +269,59 @@ export function addRoomBed(roomId: number, label: string) {
 }
 
 export function assignStudentBed(studentId: number, bedId: number) {
-  return request<RoomSummary["beds"][number]>(`/students/${studentId}/bed`, {
+  return request<BedSummary>(`/students/${studentId}/bed`, {
     method: "PUT",
     body: JSON.stringify({ bed_id: bedId }),
   });
+}
+
+export function updateBranch(branchId: number, payload: UpdateBranchInput) {
+  return request<BranchSummary>(`/branches/${branchId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function replaceBranchManager(branchId: number, manager: AccountInput) {
+  return request<BranchSummary>(`/branches/${branchId}/manager`, {
+    method: "PUT",
+    body: JSON.stringify(manager),
+  });
+}
+
+export function updateRoom(roomId: number, payload: UpdateRoomInput) {
+  return request<RoomSummary>(`/rooms/${roomId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteRoom(roomId: number) {
+  return request<void>(`/rooms/${roomId}`, { method: "DELETE" });
+}
+
+export function updateBed(bedId: number, label: string) {
+  return request<BedSummary>(`/beds/${bedId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ label }),
+  });
+}
+
+export function unassignBed(bedId: number) {
+  return request<void>(`/beds/${bedId}/assignment`, { method: "DELETE" });
+}
+
+export function deleteBed(bedId: number) {
+  return request<void>(`/beds/${bedId}`, { method: "DELETE" });
+}
+
+export function updateStudent(studentId: number, payload: UpdateStudentInput) {
+  return request<StudentSummary>(`/students/${studentId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteStudent(studentId: number) {
+  return request<void>(`/students/${studentId}`, { method: "DELETE" });
 }

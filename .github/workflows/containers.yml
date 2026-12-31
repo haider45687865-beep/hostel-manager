@@ -9,8 +9,13 @@ on:
       - "docker-compose.yml"
       - "docker-compose.prod.yml"
       - ".env.example"
+      - ".env.production.example"
       - "backend/.env.example"
+      - "backend/.env.development.example"
+      - "backend/.env.production.example"
       - "frontend/.env.example"
+      - "frontend/.env.development.example"
+      - "frontend/.env.production.example"
       - ".github/workflows/containers.yml"
   pull_request:
     paths:
@@ -20,8 +25,13 @@ on:
       - "docker-compose.yml"
       - "docker-compose.prod.yml"
       - ".env.example"
+      - ".env.production.example"
       - "backend/.env.example"
+      - "backend/.env.development.example"
+      - "backend/.env.production.example"
       - "frontend/.env.example"
+      - "frontend/.env.development.example"
+      - "frontend/.env.production.example"
       - ".github/workflows/containers.yml"
 
 permissions:

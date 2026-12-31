@@ -53,6 +53,27 @@ def test_admin_bootstrap_accepts_neon_asyncpg_ssl_require_url(monkeypatch):
     assert make_url(settings.migration_database_url).query == {"ssl": "require"}
 
 
+def test_loopback_database_url_is_rewritten_for_compose_host():
+    settings = Settings(
+        _env_file=None,
+        postgres_host="db",
+        postgres_port=5432,
+        database_url="postgresql+asyncpg://hostel_manager_app:hostel_manager_app_dev_only@localhost:5432/hostel_manager",
+        migration_database_url="postgresql+asyncpg://hostel_manager:hostel_manager_dev_only@127.0.0.1:5432/hostel_manager",
+    )
+
+    assert make_url(settings.database_url).host == "db"
+    assert make_url(settings.migration_database_url).host == "db"
+
+
+def test_cors_origins_accept_json_and_csv():
+    json_settings = Settings(_env_file=None, cors_origins='["https://app.example","http://localhost:3000"]')
+    csv_settings = Settings(_env_file=None, cors_origins="https://app.example, http://localhost:3000")
+
+    assert json_settings.cors_origins == ["https://app.example", "http://localhost:3000"]
+    assert csv_settings.cors_origins == ["https://app.example", "http://localhost:3000"]
+
+
 def test_admin_bootstrap_accepts_neon_unpooled_variable(monkeypatch):
     monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
     monkeypatch.setenv(

@@ -79,6 +79,14 @@ def test_student_cannot_manage_beds_or_filter_rooms_by_occupancy():
     with TestClient(app) as client:
         filter_response = client.get("/rooms?occupancy_status=empty")
         create_bed_response = client.post("/rooms/1/beds", json={"label": "A"})
+        delete_room_response = client.delete("/rooms/1")
+        delete_bed_response = client.delete("/beds/1")
+        delete_student_response = client.delete("/students/8")
+        staff_response = client.get("/staff")
 
     assert filter_response.status_code == 403
     assert create_bed_response.status_code == 403
+    assert delete_room_response.status_code == 403
+    assert delete_bed_response.status_code == 403
+    assert delete_student_response.status_code == 403
+    assert staff_response.status_code == 403

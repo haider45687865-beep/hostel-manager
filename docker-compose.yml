@@ -46,7 +46,12 @@ services:
       dockerfile: Dockerfile
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: postgresql+asyncpg://${APP_DB_USER:-hostel_manager_app}:${APP_DB_PASSWORD:-hostel_manager_app_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-hostel_manager}
+      APP_DB_USER: ${APP_DB_USER:-hostel_manager_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-hostel_manager_app_dev_only}
+      DATABASE_URL: "postgresql+asyncpg://${APP_DB_USER:-hostel_manager_app}:${APP_DB_PASSWORD:-hostel_manager_app_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}"
       CORS_ORIGINS: "${CORS_ORIGINS:-[\"http://localhost:3000\",\"http://127.0.0.1:3000\"]}"
       AUTH_TOKEN_TTL_SECONDS: ${AUTH_TOKEN_TTL_SECONDS:-259200}
     ports:
@@ -72,7 +77,12 @@ services:
     command: ["python", "scripts/create_initial_admin.py"]
     environment:
       APP_ENV: ${APP_ENV:-development}
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-hostel_manager}
+      POSTGRES_USER: ${POSTGRES_USER:-hostel_manager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hostel_manager_dev_only}
+      MIGRATION_DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}"
       INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin@heaven.ai}
       INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-admin@heaven.ai}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
@@ -88,7 +98,12 @@ services:
       dockerfile: Dockerfile
     command: ["alembic", "upgrade", "head"]
     environment:
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-hostel_manager}
+      POSTGRES_USER: ${POSTGRES_USER:-hostel_manager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hostel_manager_dev_only}
+      MIGRATION_DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-hostel_manager}:${POSTGRES_PASSWORD:-hostel_manager_dev_only}@db:5432/${POSTGRES_DB:-hostel_manager}"
     depends_on:
       db:
         condition: service_healthy

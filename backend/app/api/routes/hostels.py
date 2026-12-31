@@ -12,6 +12,7 @@ from app.schemas.domain import (
     BedAssignment,
     BedCreate,
     BedRead,
+    BedUpdate,
     BranchCreate,
     BranchRead,
     BranchUpdate,
@@ -22,8 +23,10 @@ from app.schemas.domain import (
     RoomCreate,
     RoomRead,
     RoomUpdate,
+    StaffRead,
     StudentCreate,
     StudentRead,
+    StudentUpdate,
 )
 from app.services.hostel import (
     add_room_bed,
@@ -32,7 +35,12 @@ from app.services.hostel import (
     create_branch,
     create_hostel,
     create_student,
+    deactivate_student,
+    delete_bed,
     link_guardian,
+    unassign_bed,
+    update_bed,
+    update_student,
 )
 from fastapi_user_auth.auth.models import User, UserRole
 
@@ -125,6 +133,7 @@ async def post_student(
         branch_id=profile.branch_id,
         username=student.username,
         nickname=student.nickname,
+        is_active=student.is_active,
     )
 
 
@@ -135,14 +144,49 @@ async def list_students(
 ) -> list[StudentRead]:
     require_roles(user, ALL_ROLES)
     statement = (
-        select(User.id, User.username, User.nickname, StudentProfile.branch_id)
+        select(User.id, User.username, User.nickname, User.is_active, StudentProfile.branch_id)
         .join(StudentProfile, StudentProfile.user_id == User.id)
         .order_by(User.username, User.id)
     )
     if branch_id is not None:
         statement = statement.where(StudentProfile.branch_id == branch_id)
     rows = (await database.async_execute(statement)).all()
-    return [StudentRead(user_id=row.id, username=row.username, nickname=row.nickname, branch_id=row.branch_id) for row in rows]
+    return [
+        StudentRead(
+            user_id=row.id,
+            username=row.username,
+            nickname=row.nickname,
+            branch_id=row.branch_id,
+            is_active=row.is_active,
+        )
+        for row in rows
+    ]
+
+
+@router.patch("/students/{student_user_id}", response_model=StudentRead)
+async def patch_student(
+    student_user_id: int,
+    payload: StudentUpdate,
+    user: User = Depends(get_current_user),
+) -> StudentRead:
+    require_roles(user, STAFF_ROLES)
+    student, profile = await update_student(student_user_id, payload, user)
+    return StudentRead(
+        user_id=student.id,
+        branch_id=profile.branch_id,
+        username=student.username,
+        nickname=student.nickname,
+        is_active=student.is_active,
+    )
+
+
+@router.delete("/students/{student_user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_student(
+    student_user_id: int,
+    user: User = Depends(get_current_user),
+) -> None:
+    require_roles(user, STAFF_ROLES)
+    await deactivate_student(student_user_id, user)
 
 
 @router.post("/students/{student_user_id}/guardians", status_code=status.HTTP_201_CREATED)
@@ -166,6 +210,85 @@ async def put_student_bed(
 ) -> Bed:
     require_roles(user, STAFF_ROLES)
     return await assign_bed(student_user_id, payload.bed_id, user)
+
+
+@router.get("/beds", response_model=List[BedRead])
+async def list_beds(
+    branch_id: Optional[int] = None,
+    room_id: Optional[int] = None,
+    user: User = Depends(get_current_user),
+) -> list[Bed]:
+    require_roles(user, ALL_ROLES)
+    statement = select(Bed).order_by(Bed.branch_id, Bed.room_id, Bed.label, Bed.id)
+    if branch_id is not None:
+        statement = statement.where(Bed.branch_id == branch_id)
+    if room_id is not None:
+        statement = statement.where(Bed.room_id == room_id)
+    return list((await database.async_scalars(statement)).all())
+
+
+@router.patch("/beds/{bed_id}", response_model=BedRead)
+async def patch_bed(
+    bed_id: int,
+    payload: BedUpdate,
+    user: User = Depends(get_current_user),
+) -> Bed:
+    require_roles(user, STAFF_ROLES)
+    return await update_bed(bed_id, payload, user)
+
+
+@router.delete("/beds/{bed_id}/assignment", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_bed_assignment(
+    bed_id: int,
+    user: User = Depends(get_current_user),
+) -> None:
+    require_roles(user, STAFF_ROLES)
+    await unassign_bed(bed_id, user)
+
+
+@router.delete("/beds/{bed_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_bed(
+    bed_id: int,
+    user: User = Depends(get_current_user),
+) -> None:
+    require_roles(user, STAFF_ROLES)
+    await delete_bed(bed_id, user)
+
+
+@router.get("/staff", response_model=List[StaffRead])
+async def list_staff(user: User = Depends(get_current_user)) -> list[StaffRead]:
+    require_roles(user, {UserRole.SUPER_ADMIN, UserRole.ADMIN})
+    staff: list[StaffRead] = []
+    hostels = list((await database.async_scalars(select(Hostel).order_by(Hostel.name, Hostel.id))).all())
+    for hostel in hostels:
+        owner = await database.async_scalar(select(User).where(User.id == hostel.owner_user_id))
+        if owner is not None:
+            staff.append(
+                StaffRead(
+                    user_id=owner.id,
+                    username=owner.username,
+                    nickname=owner.nickname,
+                    role=UserRole(owner.role).value,
+                    hostel_id=hostel.id,
+                    title=f"Admin of {hostel.name}",
+                )
+            )
+    branches = list((await database.async_scalars(select(Branch).order_by(Branch.name, Branch.id))).all())
+    for branch in branches:
+        manager = await database.async_scalar(select(User).where(User.id == branch.manager_user_id))
+        if manager is not None:
+            staff.append(
+                StaffRead(
+                    user_id=manager.id,
+                    username=manager.username,
+                    nickname=manager.nickname,
+                    role=UserRole(manager.role).value,
+                    hostel_id=branch.hostel_id,
+                    branch_id=branch.id,
+                    title=f"Manager of {branch.name}",
+                )
+            )
+    return staff
 
 
 @router.get("/rooms", response_model=List[RoomRead])

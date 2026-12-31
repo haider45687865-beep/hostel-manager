@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -8,11 +10,13 @@ from app.dependencies.domain_access import get_managed_branch, get_visible_hoste
 from app.schemas.domain import (
     AdminAccountCreate,
     BedCreate,
+    BedUpdate,
     BranchCreate,
     GuardianLinkCreate,
     HostelCreate,
     ManagerAccountCreate,
     StudentCreate,
+    StudentUpdate,
 )
 from fastapi_user_auth.auth.models import User, UserRole
 
@@ -184,3 +188,90 @@ async def add_room_bed(room_id: int, payload: BedCreate, actor: User) -> Bed:
             detail="A bed with that label already exists in this room.",
         ) from error
     return bed
+
+
+async def _get_managed_student(student_user_id: int, actor: User) -> tuple[User, StudentProfile]:
+    profile = await database.async_scalar(select(StudentProfile).where(StudentProfile.user_id == student_user_id))
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found.")
+    await get_managed_branch(actor, profile.branch_id)
+    student = await database.async_scalar(select(User).where(User.id == student_user_id))
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found.")
+    return student, profile
+
+
+async def update_student(student_user_id: int, payload: StudentUpdate, actor: User) -> tuple[User, StudentProfile]:
+    student, profile = await _get_managed_student(student_user_id, actor)
+    updates = payload.model_dump(exclude_unset=True)
+    if "nickname" in updates:
+        student.nickname = updates["nickname"] or ""
+    if "email" in updates:
+        student.email = str(updates["email"]) if updates["email"] is not None else None
+    if "password" in updates and updates["password"]:
+        student.password = auth.get_password_hash(updates["password"])
+    if "is_active" in updates and updates["is_active"] is not None:
+        student.is_active = updates["is_active"]
+        if updates["is_active"] is False:
+            student.delete_time = datetime.now(timezone.utc)
+        else:
+            student.delete_time = None
+    database.add(student)
+    try:
+        await database.async_flush()
+    except IntegrityError as error:
+        await database.async_rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with that email already exists.") from error
+    return student, profile
+
+
+async def deactivate_student(student_user_id: int, actor: User) -> None:
+    student, _profile = await _get_managed_student(student_user_id, actor)
+    assigned = await database.async_scalar(select(Bed).where(Bed.student_user_id == student_user_id).with_for_update())
+    if assigned is not None:
+        assigned.student_user_id = None
+        database.add(assigned)
+    student.is_active = False
+    student.delete_time = datetime.now(timezone.utc)
+    database.add(student)
+    await database.async_flush()
+
+
+async def update_bed(bed_id: int, payload: BedUpdate, actor: User) -> Bed:
+    bed = await database.async_scalar(select(Bed).where(Bed.id == bed_id).with_for_update())
+    if bed is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bed not found.")
+    await get_managed_branch(actor, bed.branch_id)
+    if payload.label is not None:
+        bed.label = payload.label
+    database.add(bed)
+    try:
+        await database.async_flush()
+    except IntegrityError as error:
+        await database.async_rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A bed with that label already exists in this room.",
+        ) from error
+    return bed
+
+
+async def unassign_bed(bed_id: int, actor: User) -> Bed:
+    bed = await database.async_scalar(select(Bed).where(Bed.id == bed_id).with_for_update())
+    if bed is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bed not found.")
+    await get_managed_branch(actor, bed.branch_id)
+    bed.student_user_id = None
+    database.add(bed)
+    await database.async_flush()
+    return bed
+
+
+async def delete_bed(bed_id: int, actor: User) -> None:
+    bed = await database.async_scalar(select(Bed).where(Bed.id == bed_id).with_for_update())
+    if bed is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bed not found.")
+    await get_managed_branch(actor, bed.branch_id)
+    if bed.student_user_id is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Occupied beds cannot be deleted.")
+    await database.async_delete(bed)
