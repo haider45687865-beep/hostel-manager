@@ -5,7 +5,7 @@
 groups = ["default", "jwt", "redis", "test"]
 strategy = []
 lock_version = "4.6.0"
-content_hash = "sha256:1684b4fc9e1daa6bf3e5ce52efcc6e61b8d56f4f349355f65de1219983cfd6ea"
+content_hash = "sha256:48e08fc789489d2badd2c92a1b08f20bebcb245374d88b87746850c534ed917d"
 
 [[metadata.targets]]
 requires_python = ">=3.8"
@@ -489,7 +489,7 @@ files = [
 
 [[package]]
 name = "fastapi-amis-admin"
-version = "0.7.3"
+version = "0.7.1"
 requires_python = ">=3.8"
 summary = "FastAPI-Amis-Admin is a high-performance, efficient and easily extensible FastAPI admin framework. Inspired by Django-admin, and has as many powerful functions as Django-admin. "
 dependencies = [
@@ -500,8 +500,8 @@ dependencies = [
     "sqlmodel<0.1.0,>=0.0.14",
 ]
 files = [
-    {file = "fastapi_amis_admin-0.7.3-py3-none-any.whl", hash = "sha256:12768d95d73e759d6b275d7b8c3669bdf5a02e65d29ae0f100c56541e93e2f53"},
-    {file = "fastapi_amis_admin-0.7.3.tar.gz", hash = "sha256:eb09c4db043e91e777eeca5c3fb3569b8cfa2b2836ed9ffe0655abf144210e35"},
+    {file = "fastapi_amis_admin-0.7.1-py3-none-any.whl", hash = "sha256:5872bd7e7769f8b3b2e89477abaec48c7b84dabea41a30cdfde3064593d7b043"},
+    {file = "fastapi_amis_admin-0.7.1.tar.gz", hash = "sha256:421675c03aa8bf663d4a683668d5e97d40917287216b745c7231df9551483f9b"},
 ]
 
 [[package]]
@@ -1471,16 +1471,16 @@ files = [
 
 [[package]]
 name = "sqlmodel"
-version = "0.0.29"
-requires_python = ">=3.8"
+version = "0.0.14"
+requires_python = ">=3.7,<4.0"
 summary = "SQLModel, SQL databases in Python, designed for simplicity, compatibility, and robustness."
 dependencies = [
-    "SQLAlchemy<2.1.0,>=2.0.14",
+    "SQLAlchemy<2.1.0,>=2.0.0",
     "pydantic<3.0.0,>=1.10.13",
 ]
 files = [
-    {file = "sqlmodel-0.0.29-py3-none-any.whl", hash = "sha256:56e4b3e9ab5825f6cbdd40bc46f90f01c0f73c73f44843a03d494c0845a948cd"},
-    {file = "sqlmodel-0.0.29.tar.gz", hash = "sha256:cdebdeda7addb3d934c7a70812a23aa8bdff5550bfffa023db72dec1ba5e45d7"},
+    {file = "sqlmodel-0.0.14-py3-none-any.whl", hash = "sha256:accea3ff5d878e41ac439b11e78613ed61ce300cfcb860e87a2d73d4884cbee4"},
+    {file = "sqlmodel-0.0.14.tar.gz", hash = "sha256:0bff8fc94af86b44925aa813f56cf6aabdd7f156b73259f2f60692c6a64ac90e"},
 ]
 
 [[package]]
