@@ -125,6 +125,12 @@ lint = "pre-commit run --all-files"
 test = "pytest"
 typecheck = "mypy --ignore-missing-imports --follow-imports=skip app scripts alembic"
 
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.vercel.scripts]
+build = "python scripts/vercel_build.py"
+
 [dependency-groups]
 dev = [
     "black>=24.8.0",

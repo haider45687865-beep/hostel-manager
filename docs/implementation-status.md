@@ -12,9 +12,9 @@ changes.
   Alembic migrations are maintained by the backend.
 - Docker Compose provides local development and a production-oriented
   configuration. GitHub Actions validate lint, tests, typechecks, frontend
-  build, and container integration. No production deployment workflow is
-  configured; manual Neon, Render, and Netlify steps are in
-  [deployment.md](deployment.md).
+  build, and container integration but do not deploy. The Vercel production
+  backend build applies pending Alembic migrations; manual Neon, Render, and
+  Netlify steps are in [deployment.md](deployment.md).
 - The Next.js app rewrites `/api/v1` to `BACKEND_ORIGIN` so the `SameSite=Lax`
   auth cookie stays on the frontend origin (required when Netlify and Render
   use different hostnames).

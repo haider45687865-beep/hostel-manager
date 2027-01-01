@@ -116,13 +116,15 @@ docker compose --profile migration run --build --rm migrations
 ```
 
 Writing a migration file does not run it on Neon. The FastAPI startup command
-does not run Alembic, and normal app deployment does not apply schema changes
-unless its release pipeline explicitly invokes `alembic upgrade head`. Run
-migrations against staging first, verify the application, then run them against
-production as a separate, reviewed release step. Always use the direct
-unpooled migration URL. Inspect generated migrations and test upgrade and
-downgrade behavior before applying changes to important data. Never edit an
-already-applied migration; create a new revision instead.
+does not run Alembic. Vercel production builds now invoke
+`alembic upgrade head` before publishing; preview builds skip migrations.
+Configure `MIGRATION_DATABASE_URL` (or `DATABASE_URL_UNPOOLED`) as a
+Production-only Vercel variable, using a direct unpooled migration URL to the
+same database as `DATABASE_URL`. Run migrations against staging first and
+review the migration before merging it for production. For manual operations,
+always use the direct unpooled migration URL. Inspect generated migrations and
+test upgrade and downgrade behavior before applying changes to important data.
+Never edit an already-applied migration; create a new revision instead.
 
 The FastAPI lifespan does not call `create_all()`. A fresh database must be
 migrated before database-backed routes are used.

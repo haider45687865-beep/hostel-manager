@@ -1,8 +1,8 @@
 # Neon, Vercel/Render, and Netlify deployment
 
-GitHub Actions only tests; it does not deploy or migrate. Deploy from
-`develop` (the default branch). `main` is older and lacks these deployment
-changes.
+GitHub Actions only tests; it does not deploy. The Vercel backend build runs
+Alembic before a production deployment. Deploy from `develop` (the default
+branch). `main` is older and lacks these deployment changes.
 
 The supplied production endpoints are Netlify (Next.js) and Vercel (FastAPI),
 with Neon PostgreSQL. The Render section below documents an alternate backend
@@ -10,9 +10,10 @@ host. Same-origin API proxying is required because the auth cookie is
 `SameSite=Lax` and will not be sent from a Netlify site directly to a separate
 API host.
 
-For each release: back up the database, run migrations, deploy the backend,
-then deploy the frontend. `/health` does not check the database; a successful
-login is the real smoke test.
+For each release: back up the database, deploy the backend, then deploy the
+frontend. Vercel applies pending migrations as part of production backend
+builds; preview builds never migrate production. `/health` does not check the
+database; a successful login is the real smoke test.
 
 ## Local and production Docker Compose
 
@@ -27,7 +28,7 @@ For the production overlay, copy `.env.production.example` to the ignored
 `.env.production` file and provide every required `PROD_*` database and
 frontend setting there, or inject them through the deployment secret manager.
 Keep the runtime and migration PostgreSQL URLs separate; the migration URL is
-for one-time migrations/bootstrap only. The Neon HTTPS Data API URL is not a
+for migrations and one-time bootstrap only. The Neon HTTPS Data API URL is not a
 valid PostgreSQL connection string. The production frontend origin is
 `https://hostel-manager-whvk.netlify.app`, which is the configured CORS origin.
 The standalone frontend example proxies to
@@ -89,9 +90,39 @@ INITIAL_ADMIN_PASSWORD='<12+ characters>' PYTHONPATH=. python scripts/create_ini
 ```
 
 `create_initial_admin.py` also accepts Neon's `postgresql://...?sslmode=require`
-strings and `DATABASE_URL_UNPOOLED`. Keep the owner URL off the Render service.
+strings and `DATABASE_URL_UNPOOLED`. Keep the owner URL out of application
+runtime configuration; Vercel exposes it only to production build steps.
 
-## 2. Backend (Render web service)
+## 2. Backend (Vercel production project)
+
+Set the Vercel project Root Directory to `backend`. The backend's
+`pyproject.toml` selects `app.main:app` as its FastAPI entrypoint and runs
+`scripts/vercel_build.py` as the build step. The script runs
+`alembic upgrade head` only when `VERCEL_ENV=production`; migration errors fail
+the build and prevent that deployment from being published.
+
+Set these variables in the Vercel **Production** environment only:
+
+```text
+APP_ENV=production
+DATABASE_URL=<runtime PostgreSQL URL for the production database>
+MIGRATION_DATABASE_URL=<direct, unpooled PostgreSQL URL for the same database>
+CORS_ORIGINS=["https://hostel-manager-whvk.netlify.app"]
+AUTH_TOKEN_TTL_SECONDS=259200
+```
+
+`MIGRATION_DATABASE_URL` must use a migration-capable role and Neon's direct
+hostname (not `-pooler`). Keep it out of Preview and Development environments;
+production builds fail clearly if neither it nor `DATABASE_URL_UNPOOLED` is
+configured. The migration URL is used only by the build step. Continue using
+the restricted application role in `DATABASE_URL`.
+
+The migration runs before publishing the new deployment. As with any
+pre-deployment migration, keep schema changes backward-compatible with the
+currently serving version in case a later build step fails after the migration
+has succeeded.
+
+## 3. Backend (Render web service, alternate)
 
 | Setting | Value |
 | --- | --- |
@@ -120,7 +151,7 @@ first.
 Free Render instances sleep after 15 minutes idle, so the first request
 afterwards is slow.
 
-## 3. Frontend (Netlify)
+## 4. Frontend (Netlify)
 
 `netlify.toml` at the repository root builds `frontend/` with Node 22. In
 Netlify, set these and redeploy (both are read at build time):
@@ -142,8 +173,8 @@ The alternative is a custom domain with `app.example.com` and
 ## Release checks
 
 1. Back up Neon.
-2. Apply Alembic migrations with the owner / unpooled URL.
-3. Deploy the backend, then Netlify.
+2. Deploy the backend; verify its production build completed the Alembic step.
+3. Deploy Netlify.
 4. Open `https://hostel-manager-mu.vercel.app/health` (or your alternate API
    host's `/health` endpoint).
 5. Log in on the Netlify site, refresh the page, and confirm the session
