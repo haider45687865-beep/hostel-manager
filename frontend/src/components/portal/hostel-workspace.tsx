@@ -22,6 +22,7 @@ import {
   StudentSummary,
   updateAttendance,
 } from "@/services/api";
+import RoomInventory from "@/components/portal/room-inventory";
 
 type WorkspaceSection = "Attendance" | "Branches" | "Residents" | "Rooms" | "My room" | "My student";
 
@@ -80,6 +81,12 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
   const [branches, setBranches] = useState<BranchSummary[]>([]);
   const [hostels, setHostels] = useState<HostelSummary[]>([]);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
+  const [residentRooms, setResidentRooms] = useState<RoomSummary[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+  const [selectedResidentBranchId, setSelectedResidentBranchId] = useState<number | null>(null);
+  const [residentBranchLoading, setResidentBranchLoading] = useState(false);
+  const [residentRefreshToken, setResidentRefreshToken] = useState(0);
+  const [branchRoomsLoading, setBranchRoomsLoading] = useState(false);
   const [occupancyFilter, setOccupancyFilter] = useState<"all" | RoomOccupancyStatus>("all");
   const [selectedStudent, setSelectedStudent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -129,13 +136,29 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
             setHostels(hostelResults);
           }
         } else if (section === "Residents") {
-          const [residentList, branchResults] = await Promise.all([
-            getStudents(),
-            getBranches(),
-          ]);
-          if (active) {
-            setStudents(residentList);
-            setBranches(branchResults);
+          if (selectedResidentBranchId === null) {
+            const branchResults = await getBranches();
+            if (active) {
+              setBranches(branchResults);
+              setStudents([]);
+              setResidentRooms([]);
+            }
+          } else {
+            if (active) {
+              setResidentBranchLoading(true);
+              setStudents([]);
+              setResidentRooms([]);
+            }
+            const [residentList, branchResults, branchRoomResults] = await Promise.all([
+              getStudents(selectedResidentBranchId),
+              getBranches(),
+              getRooms(undefined, selectedResidentBranchId),
+            ]);
+            if (active) {
+              setStudents(residentList);
+              setBranches(branchResults);
+              setResidentRooms(branchRoomResults);
+            }
           }
         } else if (section === "Rooms" && canManageRooms) {
           const [roomResults, branchResults, residentList] = await Promise.all([
@@ -158,7 +181,10 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
       } catch (reason) {
         loadError = describeError(reason);
       } finally {
-        if (active) setLoadResult({ section, error: loadError });
+        if (active) {
+          if (section === "Residents") setResidentBranchLoading(false);
+          setLoadResult({ section, error: loadError });
+        }
       }
     }
 
@@ -166,7 +192,15 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
     return () => {
       active = false;
     };
-  }, [canManageAttendance, canManageBranches, canManageRooms, occupancyFilter, section]);
+  }, [
+    canManageAttendance,
+    canManageBranches,
+    canManageRooms,
+    occupancyFilter,
+    residentRefreshToken,
+    section,
+    selectedResidentBranchId,
+  ]);
 
   async function submitWorkspaceAction(
     event: FormEvent<HTMLFormElement>,
@@ -215,13 +249,18 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
   }
 
   async function handleCreateStudent(data: FormData) {
-    await createStudent(formId(data, "branch_id"), {
+    const branchId = formId(data, "branch_id");
+    await createStudent(branchId, {
       username: formValue(data, "student_username").trim(),
       password: formValue(data, "student_password"),
       email: formValue(data, "student_email").trim() || null,
       nickname: formValue(data, "student_nickname").trim() || null,
     });
-    setStudents(await getStudents());
+    setResidentBranchLoading(true);
+    setStudents([]);
+    setResidentRooms([]);
+    setSelectedResidentBranchId(branchId);
+    setResidentRefreshToken((token) => token + 1);
   }
 
   async function handleCreateRoom(data: FormData) {
@@ -235,6 +274,36 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
       bed_labels: bedLabels,
     });
     setRooms(await getRooms(occupancyFilter === "all" ? undefined : occupancyFilter));
+  }
+
+  async function openBranchRooms(branchId: number) {
+    setSelectedBranchId(branchId);
+    setBranchRoomsLoading(true);
+    setActionError(null);
+    try {
+      const [branchRooms, branchStudents] = await Promise.all([
+        getRooms(undefined, branchId),
+        getStudents(branchId),
+      ]);
+      setRooms(branchRooms);
+      setStudents(branchStudents);
+    } catch (reason) {
+      setActionError({ section: "Branches", message: describeError(reason) });
+    } finally {
+      setBranchRoomsLoading(false);
+    }
+  }
+
+  function openBranchResidents(branchId: number) {
+    setActionError(null);
+    setResidentBranchLoading(true);
+    setStudents([]);
+    setResidentRooms([]);
+    if (branchId === selectedResidentBranchId) {
+      setResidentRefreshToken((token) => token + 1);
+    } else {
+      setSelectedResidentBranchId(branchId);
+    }
   }
 
   async function handleAddBed(event: FormEvent<HTMLFormElement>, roomId: number) {
@@ -292,6 +361,19 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
       setBusy(false);
     }
   }
+
+  const residentAssignmentById = new Map<number, { roomNumber: string; bedLabel: string }>();
+  for (const room of residentRooms) {
+    for (const bed of room.beds) {
+      if (bed.student_user_id !== null) {
+        residentAssignmentById.set(bed.student_user_id, {
+          roomNumber: room.room_number,
+          bedLabel: bed.label,
+        });
+      }
+    }
+  }
+  const selectedResidentBranch = branches.find((branch) => branch.id === selectedResidentBranchId);
 
   if (loading) {
     return <p className="workspace-message" role="status">Loading {section.toLowerCase()}…</p>;
@@ -461,7 +543,34 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
           )}
 
           <h3 className="workspace-subheading">Branches</h3>
-          {branches.length === 0 ? (
+          {selectedBranchId !== null ? (
+            <>
+              <button
+                className="text-button workspace-back-button"
+                type="button"
+                onClick={() => setSelectedBranchId(null)}
+              >
+                ← Back to branches
+              </button>
+              <h4 className="workspace-branch-heading">
+                {branches.find((branch) => branch.id === selectedBranchId)?.name ?? "Branch"} rooms
+              </h4>
+              {branchRoomsLoading ? (
+                <p className="workspace-message" role="status">Loading rooms…</p>
+              ) : rooms.length === 0 ? (
+                <p className="workspace-message">No rooms are available in this branch.</p>
+              ) : (
+                <RoomInventory
+                  rooms={rooms}
+                  students={students}
+                  canManageRooms={canManageRooms}
+                  busy={busy}
+                  onAssignBed={handleAssignBed}
+                  onAddBed={handleAddBed}
+                />
+              )}
+            </>
+          ) : branches.length === 0 ? (
             <p className="workspace-message">No branches are available to this account.</p>
           ) : (
             <ul className="workspace-list">
@@ -469,6 +578,13 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
                 <li key={branch.id}>
                   <strong>{branch.name}</strong>
                   <span>{branch.address || "No address provided"} · Manager #{branch.manager_user_id}</span>
+                  <button
+                    className="button-secondary workspace-list-action"
+                    type="button"
+                    onClick={() => void openBranchRooms(branch.id)}
+                  >
+                    View rooms for {branch.name}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -510,18 +626,71 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
             </section>
           )}
 
-          <h3 className="workspace-subheading">Students</h3>
-          {students.length === 0 ? (
-            <p className="workspace-message">No students are available to this account.</p>
+          <h3 className="workspace-subheading">Branches</h3>
+          {branches.length === 0 ? (
+            <p className="workspace-message">No branches are available to this account.</p>
           ) : (
-            <ul className="workspace-list">
-              {students.map((student) => (
-                <li key={student.user_id}>
-                  <strong>{student.nickname || student.username}</strong>
-                  <span>{student.username} · Branch #{student.branch_id}</span>
-                </li>
+            <div className="workspace-branch-picker" role="group" aria-label="Select resident branch">
+              {branches.map((branch) => (
+                <button
+                  className="workspace-branch-choice"
+                  key={branch.id}
+                  type="button"
+                  aria-label={`View residents for ${branch.name}`}
+                  aria-pressed={selectedResidentBranchId === branch.id}
+                  onClick={() => openBranchResidents(branch.id)}
+                >
+                  <strong>{branch.name}</strong>
+                  <span>{branch.address || "No address provided"}</span>
+                </button>
               ))}
-            </ul>
+            </div>
+          )}
+
+          <h3 className="workspace-subheading">
+            {selectedResidentBranch ? `${selectedResidentBranch.name} residents` : "Residents"}
+          </h3>
+          {selectedResidentBranchId === null ? (
+            <p className="workspace-message">Select a branch to view its residents.</p>
+          ) : residentBranchLoading ? (
+            <p className="workspace-message" role="status">Loading residents…</p>
+          ) : students.length === 0 ? (
+            <p className="workspace-message">No residents are registered in this branch.</p>
+          ) : (
+            <div className="workspace-table-wrap">
+              <table
+                className="workspace-table"
+                aria-label={`Residents in ${selectedResidentBranch?.name ?? "selected branch"}`}
+              >
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Room</th>
+                    <th>Bed</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((student) => {
+                    const assignment = residentAssignmentById.get(student.user_id);
+                    return (
+                      <tr key={student.user_id}>
+                        <td>{student.user_id}</td>
+                        <td>{student.nickname || student.username}</td>
+                        <td>{student.username}</td>
+                        <td>{student.email || "—"}</td>
+                        <td>{assignment?.roomNumber ?? "—"}</td>
+                        <td>{assignment?.bedLabel ?? "—"}</td>
+                        <td>{student.is_active === false ? "Inactive" : "Active"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}
@@ -596,70 +765,14 @@ export default function HostelWorkspace({ section, role }: HostelWorkspaceProps)
               : "No rooms are available to this account."}
           </p>
         ) : (
-          <ul className="workspace-list">
-            {rooms.map((room) => (
-              <li key={room.id}>
-                <strong>Room {room.room_number}{room.floor ? ` · Floor ${room.floor}` : ""}</strong>
-                {room.capacity !== null && room.occupied_beds !== null && room.available_beds !== null && (
-                  <span>
-                    {room.occupancy_status === "empty"
-                      ? "Empty"
-                      : room.occupancy_status === "full"
-                        ? "Full"
-                        : "Space available"}
-                    {" · "}{room.occupied_beds}/{room.capacity} beds occupied
-                    {" · "}{room.available_beds} available
-                  </span>
-                )}
-                <span>
-                  {room.beds.map((bed) => `Bed ${bed.label}${bed.student_user_id ? ` · Student ${bed.student_user_id}` : " · Available"}`).join(" | ")}
-                </span>
-                {canManageRooms && room.beds.map((bed) => (
-                  <div className="workspace-bed-actions" key={bed.id}>
-                    {bed.student_user_id !== null ? (
-                      <span>Bed {bed.label} is assigned to student #{bed.student_user_id}</span>
-                    ) : (
-                      <form
-                        className="workspace-inline-form"
-                        aria-label={`Assign a student to bed ${bed.label} in room ${room.room_number}`}
-                        onSubmit={(event) => void handleAssignBed(event, bed.id)}
-                      >
-                        <label>Assign bed {bed.label}
-                          <select name="student_user_id" defaultValue="" required>
-                            <option value="" disabled>Select a student</option>
-                            {students
-                              .filter((student) => student.branch_id === room.branch_id)
-                              .map((student) => (
-                                <option key={student.user_id} value={student.user_id}>
-                                  {student.nickname || student.username}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                        <button className="button-secondary" type="submit" disabled={busy || students.every((student) => student.branch_id !== room.branch_id)}>
-                          Assign
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                ))}
-                {canManageRooms && (
-                  <form
-                    className="workspace-inline-form"
-                    aria-label={`Add bed to room ${room.room_number}`}
-                    onSubmit={(event) => void handleAddBed(event, room.id)}
-                  >
-                    <label>Add bed to room {room.room_number}
-                      <input name="bed_label" minLength={1} maxLength={40} required />
-                    </label>
-                    <button className="button-secondary" type="submit" disabled={busy}>
-                      Add bed
-                    </button>
-                  </form>
-                )}
-              </li>
-            ))}
-          </ul>
+          <RoomInventory
+            rooms={rooms}
+            students={students}
+            canManageRooms={canManageRooms}
+            busy={busy}
+            onAssignBed={handleAssignBed}
+            onAddBed={handleAddBed}
+          />
         )}
         </>
       )}

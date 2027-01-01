@@ -70,6 +70,7 @@ class StudentRead(BaseModel):
     branch_id: int
     username: str
     nickname: Optional[str]
+    email: Optional[str] = None
     is_active: bool = True
 
 

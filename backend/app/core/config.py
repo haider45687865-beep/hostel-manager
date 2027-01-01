@@ -51,6 +51,11 @@ def normalize_postgres_url(value: Optional[str]) -> Optional[str]:
         if sslmode:
             query.setdefault("ssl", sslmode)
         url = url.set(query=query)
+    elif url.drivername != "postgresql+asyncpg":
+        raise ValueError(
+            "Database URLs must use PostgreSQL (postgresql:// or postgresql+asyncpg://); "
+            "an HTTP Neon Data API endpoint is not a PostgreSQL connection URL."
+        )
     return url.render_as_string(hide_password=False)
 
 
@@ -92,7 +97,7 @@ class Settings(BaseSettings):
     postgres_password: Optional[str] = None
     app_db_user: str = "hostel_manager_app"
     app_db_password: str = "hostel_manager_app_dev_only"
-    database_url: str = "postgresql+asyncpg://hostel_manager_app:hostel_manager_app_dev_only@localhost:5432/hostel_manager"
+    database_url: str = ""
     migration_database_url: Optional[str] = Field(
         default=None,
         validation_alias=AliasChoices("MIGRATION_DATABASE_URL", "DATABASE_URL_UNPOOLED"),
@@ -129,7 +134,18 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def apply_runtime_database_host(self) -> "Settings":
-        database_url = rewrite_loopback_host(self.database_url, self.postgres_host, self.postgres_port)
+        if self.database_url:
+            database_url = rewrite_loopback_host(self.database_url, self.postgres_host, self.postgres_port)
+        else:
+            if self.app_env.strip().lower() in {"prod", "production"}:
+                raise ValueError("DATABASE_URL is required when APP_ENV is production.")
+            database_url = build_postgres_url(
+                self.app_db_user,
+                self.app_db_password,
+                self.postgres_host,
+                self.postgres_port,
+                self.postgres_db,
+            )
         object.__setattr__(self, "database_url", database_url)
 
         migration_url = self.migration_database_url

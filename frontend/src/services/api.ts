@@ -26,6 +26,7 @@ export interface StudentSummary {
   branch_id: number;
   username: string;
   nickname: string | null;
+  email?: string | null;
   is_active?: boolean;
 }
 

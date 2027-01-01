@@ -6,7 +6,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import or_, select, text
 from sqlalchemy_database import AsyncDatabase
 
-from app.core.config import discover_env_files, normalize_postgres_url, rewrite_loopback_host
+from app.core.config import (
+    build_postgres_url,
+    discover_env_files,
+    normalize_postgres_url,
+    rewrite_loopback_host,
+)
 from fastapi_user_auth.auth import Auth
 from fastapi_user_auth.auth.models import User, UserRole
 
@@ -17,6 +22,9 @@ class BootstrapSettings(BaseSettings):
     initial_admin_password: Optional[SecretStr] = None
     postgres_host: str = "localhost"
     postgres_port: int = 5432
+    postgres_db: str = "hostel_manager"
+    postgres_user: Optional[str] = None
+    postgres_password: Optional[str] = None
     migration_database_url: Optional[str] = Field(
         default=None,
         validation_alias=AliasChoices("MIGRATION_DATABASE_URL", "DATABASE_URL_UNPOOLED"),
@@ -41,6 +49,18 @@ class BootstrapSettings(BaseSettings):
                 self,
                 "migration_database_url",
                 rewrite_loopback_host(self.migration_database_url, self.postgres_host, self.postgres_port),
+            )
+        elif self.postgres_user and self.postgres_password:
+            object.__setattr__(
+                self,
+                "migration_database_url",
+                build_postgres_url(
+                    self.postgres_user,
+                    self.postgres_password,
+                    self.postgres_host,
+                    self.postgres_port,
+                    self.postgres_db,
+                ),
             )
         return self
 

@@ -107,6 +107,14 @@ available to staff while student and guardian views are read-only. Editing
 hostels/branches, guardian-link setup forms, payments, bookings, maintenance,
 and biometric scanner integration are not implemented.
 
+Read endpoints apply ownership boundaries in their API queries: super-admins
+see all tenants; admins see only their own hostel, branches, assigned
+managers, residents, and attendance; managers see only their assigned branch;
+students and guardians see only their own or linked resident data. Optional
+branch and student filters can narrow, but never expand, those scopes.
+PostgreSQL RLS provides a second enforcement layer; local SQLite development
+relies on the API checks.
+
 Database schema changes belong in Alembic migrations under
 `backend/alembic/versions/`; the app does not create tables on startup.
 
@@ -121,7 +129,9 @@ rewrites those requests to the FastAPI process. Compose still publishes the
 API on localhost:8000 for local tools. Only containers use Compose service
 DNS (`db`) for backend-to-database connections. Compose waits for PostgreSQL
 health before starting the API and uses a named volume for database
-persistence.
+persistence. The root Compose files are the single source for database and
+application services; the backend directory does not define a separate
+Compose stack.
 
 ## CI
 

@@ -1,7 +1,7 @@
-import asyncio
-from typing import Union
+from typing import AsyncIterator, Iterator, Union
 
 import pytest
+import pytest_asyncio
 from fastapi import FastAPI
 from sqlalchemy_database import AsyncDatabase, Database
 from sqlmodel import SQLModel
@@ -18,15 +18,8 @@ def auth(db: Union[Database, AsyncDatabase]) -> Auth:
     return Auth(db=db)
 
 
-@pytest.fixture(scope="session")
-def event_loop():
-    loop = asyncio.get_event_loop_policy().new_event_loop()
-    yield loop
-    loop.close()
-
-
-@pytest.fixture(scope="session")
-async def fake_auth() -> Auth:
+@pytest_asyncio.fixture
+async def fake_auth() -> AsyncIterator[Auth]:
     await sync_db.async_run_sync(SQLModel.metadata.create_all, is_session=False)
     auth = Auth(db=sync_db)
     await auth.create_role_user("admin")
@@ -46,8 +39,8 @@ class UserClient:
         self.user: User = user
 
 
-@pytest.fixture(scope="session")
-def logins(request, fake_auth: Auth) -> UserClient:
+@pytest.fixture
+def logins(request, fake_auth: Auth) -> Iterator[UserClient]:
     app = FastAPI()
     app.add_middleware(BaseHTTPMiddleware, dispatch=sync_db.asgi_dispatch)
     #  注册auth基础路由
@@ -78,4 +71,8 @@ def logins(request, fake_auth: Auth) -> UserClient:
         assert user.username == username
         return UserClient(fake_auth, client=client, user=user)
 
-    return get_login_client(**user_data.get(request.param, {}))
+    user_client = get_login_client(**user_data.get(request.param, {}))
+    try:
+        yield user_client
+    finally:
+        user_client.client.close()

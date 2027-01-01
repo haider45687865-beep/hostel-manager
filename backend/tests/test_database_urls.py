@@ -1,3 +1,5 @@
+import pytest
+from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings, normalize_postgres_url
@@ -64,6 +66,40 @@ def test_loopback_database_url_is_rewritten_for_compose_host():
 
     assert make_url(settings.database_url).host == "db"
     assert make_url(settings.migration_database_url).host == "db"
+
+
+def test_compose_runtime_url_encodes_credentials_from_components():
+    settings = Settings(
+        _env_file=None,
+        app_db_user="runtime-user",
+        app_db_password="password@with:/reserved#chars%",
+        postgres_host="db",
+        postgres_db="hostel_manager",
+    )
+
+    url = make_url(settings.database_url)
+    assert url.host == "db"
+    assert url.username == "runtime-user"
+    assert url.password == "password@with:/reserved#chars%"
+    assert url.database == "hostel_manager"
+
+
+def test_neon_data_api_endpoint_is_rejected_as_database_url():
+    with pytest.raises(ValidationError, match="HTTP Neon Data API endpoint"):
+        Settings(_env_file=None, database_url="https://example.neon.tech/neondb/rest/v1")
+
+
+def test_bootstrap_builds_migration_url_from_compose_credentials():
+    settings = BootstrapSettings(
+        _env_file=None,
+        postgres_host="db",
+        postgres_user="hostel_manager",
+        postgres_password="password@with:/reserved#chars%",
+    )
+
+    url = make_url(settings.migration_database_url)
+    assert url.host == "db"
+    assert url.password == "password@with:/reserved#chars%"
 
 
 def test_cors_origins_accept_json_and_csv():

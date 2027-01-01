@@ -12,9 +12,9 @@ from app.db.domain_models import (
     StudentProfile,
 )
 from app.db.session import database
-from app.dependencies.domain_access import get_managed_branch
+from app.dependencies.domain_access import get_managed_branch, visible_branch_ids, visible_student_ids
 from app.schemas.domain import AttendanceUpdate
-from fastapi_user_auth.auth.models import User
+from fastapi_user_auth.auth.models import User, UserRole
 
 LOCAL_TIMEZONE = timezone(timedelta(hours=5))
 QUIET_HOURS_START = time(0, 0)
@@ -175,6 +175,7 @@ async def update_attendance(
 
 
 async def list_attendance(
+    actor: User,
     student_user_id: Optional[int] = None,
     branch_id: Optional[int] = None,
     limit: int = 100,
@@ -184,6 +185,10 @@ async def list_attendance(
         desc(AttendanceRecord.occurred_at),
         desc(AttendanceRecord.id),
     )
+    if UserRole(actor.role) in {UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER}:
+        statement = statement.where(AttendanceRecord.__table__.c.branch_id.in_(visible_branch_ids(actor)))
+    else:
+        statement = statement.where(AttendanceRecord.__table__.c.student_user_id.in_(visible_student_ids(actor)))
     if student_user_id is not None:
         statement = statement.where(AttendanceRecord.student_user_id == student_user_id)
     if branch_id is not None:
@@ -193,10 +198,19 @@ async def list_attendance(
     return list(result.all())
 
 
-async def list_attendance_audit(attendance_id: int) -> list[AttendanceAudit]:
+async def list_attendance_audit(attendance_id: int, actor: User) -> list[AttendanceAudit]:
+    record = await database.async_scalar(select(AttendanceRecord).where(AttendanceRecord.id == attendance_id))
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attendance record not found.")
+    await get_managed_branch(actor, record.branch_id)
+
     result = await database.async_scalars(
         select(AttendanceAudit)
-        .where(AttendanceAudit.attendance_id == attendance_id)
+        .where(
+            AttendanceAudit.attendance_id == attendance_id,
+            AttendanceAudit.branch_id == record.branch_id,
+            AttendanceAudit.student_user_id == record.student_user_id,
+        )
         .order_by(AttendanceAudit.created_at, AttendanceAudit.id)
     )
     return list(result.all())

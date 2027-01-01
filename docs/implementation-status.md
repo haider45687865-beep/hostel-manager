@@ -69,7 +69,7 @@ changes.
 - Super-admins create hostels and their admin owners. Admins create and manage
   branches in their own hostel, including assigning a branch manager. Admins
   can perform manager operations across all branches of their hostel; each
-  manager is restricted to their assigned branch.
+  manager is assigned to exactly one branch and is restricted to that branch.
 - Attendance records alternate between `check_in` and `check_out`, starting
   with `check_in`. The rule uses UTC+05:00; records cannot be marked or
   corrected from midnight through 04:59 local time, and check-ins after 10 PM
@@ -83,6 +83,12 @@ changes.
   their owned hostel or assigned branch. Students and guardians can read only
   their own or linked students' attendance; they cannot create or edit it.
   Biometric scanner attendance is not part of this implementation.
+- Read API filters are constrained by the authenticated role: an admin cannot
+  expand access by supplying another hostel's `hostel_id`, `branch_id`, or
+  `student_user_id`; a manager remains branch-scoped; residents and guardians
+  remain limited to their own or linked records. Super-admins retain
+  platform-wide access. These rules are tested at the API layer as well as by
+  PostgreSQL RLS.
 - PostgreSQL RLS applies the same tenant and user boundaries at the database
   layer. Runtime database access must use the dedicated non-superuser account;
   migrations and initial super-admin provisioning use
@@ -94,7 +100,9 @@ changes.
   Super-admins can create hostels and admin accounts; admins can create
   branches and manager accounts in their hostels; admins and managers can
   create students, rooms, beds, and bed assignments within their authorized
-  branches. The API independently enforces these permissions.
+  branches. Branch lists open branch-scoped room lists, and room bed details
+  and staff actions are disclosed within each room. The API independently
+  enforces these permissions.
 - Staff can filter rooms by occupancy and view capacity/available-bed counts.
   Students and guardians have read-only views limited to their own or linked
   records; room capacity aggregates are hidden from them.

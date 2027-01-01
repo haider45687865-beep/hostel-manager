@@ -37,8 +37,10 @@ It adds PostgreSQL row-level security policies for these tables and
 their hostel, managers to their assigned branch, students to their own
 assigned data, and guardians to linked children. Student attendance writes
 are denied; only staff can create or correct attendance. SQLite does not
-enforce these PostgreSQL policies, so cross-tenant integration checks must
-run against PostgreSQL.
+enforce these PostgreSQL policies. Migration `20270101_0007` extends the
+`auth_user` read policy so staff can resolve manager profiles only for
+branches visible to them. API-level scope tests and cross-tenant PostgreSQL
+integration checks are both required.
 
 Room capacity and occupancy are derived at request time from bed rows:
 `capacity` is the number of beds, `occupied_beds` counts beds with an assigned
@@ -76,6 +78,13 @@ The same normalization applies to Alembic and `scripts/create_initial_admin.py`,
 so `postgresql+asyncpg://...?ssl=require` and `DATABASE_URL_UNPOOLED` are
 accepted. See [the deployment guide](deployment.md) for Neon, Render, and
 Netlify.
+
+The Neon Data API URL (an HTTPS endpoint ending in `/rest/v1`) is not a
+PostgreSQL connection string and cannot be used as `DATABASE_URL`. Use the
+PostgreSQL connection string from the Neon project's connection details.
+Local Compose builds runtime and migration URLs from separate credentials and
+host/database settings, so reserved characters in passwords are URL-encoded
+correctly rather than interpolated into a connection URI in YAML.
 
 The root `.env.local` is the Neon CLI's local production-branch connection
 file. Backend-specific credentials belong in ignored `backend/.env.production`
