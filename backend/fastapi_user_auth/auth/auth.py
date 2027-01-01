@@ -250,9 +250,7 @@ class Auth(Generic[UserModelT]):
                 def sync_wrapper(*args: Any, **kwargs: Any) -> Response:
                     request = kwargs.get("request", args[idx] if args else None)
                     assert isinstance(request, Request)
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-                    response = loop.run_until_complete(loop.create_task(depend(request)))
+                    response = asyncio.run(depend(request))
                     if response is True:
                         return func(*args, **kwargs)
                     return response

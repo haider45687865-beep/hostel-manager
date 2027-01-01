@@ -96,6 +96,33 @@ describe("PortalDashboard", () => {
     expect(within(navigation).queryByRole("button", { name: "Team & roles" })).not.toBeInTheDocument();
   });
 
+  it("clears stale sign-out progress when the browser restores the portal", async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 4,
+      username: "manager",
+      email: null,
+      nickname: null,
+      avatar: null,
+      is_active: true,
+      roles: ["manager"],
+    });
+    mocks.signOut.mockResolvedValue(undefined);
+
+    render(<PortalDashboard />);
+    const signOutButton = await screen.findByRole("button", { name: "Sign out" });
+    expect(signOutButton).toBeEnabled();
+
+    fireEvent.click(signOutButton);
+    await waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
+    expect(await screen.findByRole("button", { name: "Signing out…" })).toBeDisabled();
+
+    const pageshow = new Event("pageshow");
+    Object.defineProperty(pageshow, "persisted", { value: true });
+    window.dispatchEvent(pageshow);
+
+    expect(await screen.findByRole("button", { name: "Sign out" })).toBeEnabled();
+  });
+
   it("shows a student's attendance without staff mutation controls", async () => {
     mocks.getCurrentUser.mockResolvedValue({
       id: 8,
@@ -335,6 +362,66 @@ describe("PortalDashboard", () => {
     expect(await screen.findByText("Branch and manager created.")).toBeInTheDocument();
   });
 
+  it("filters residents by branch and shows account and bed details in a table", async () => {
+    const branch = {
+      id: 2,
+      hostel_id: 1,
+      name: "North Branch",
+      address: "North district",
+      manager_user_id: 4,
+    };
+    const student = {
+      user_id: 8,
+      branch_id: 2,
+      username: "sam.student",
+      nickname: "Sam Student",
+      email: "sam@example.com",
+      is_active: true,
+    };
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 4,
+      username: "manager",
+      email: null,
+      nickname: null,
+      avatar: null,
+      is_active: true,
+      roles: ["manager"],
+    });
+    mocks.getBranches.mockResolvedValue([branch]);
+    mocks.getStudents.mockResolvedValue([student]);
+    mocks.getRooms.mockResolvedValue([{
+      id: 3,
+      branch_id: 2,
+      room_number: "101",
+      floor: "1",
+      capacity: 1,
+      occupied_beds: 1,
+      available_beds: 0,
+      occupancy_status: "full",
+      is_full: true,
+      beds: [{ id: 7, room_id: 3, branch_id: 2, label: "A", student_user_id: 8 }],
+    }]);
+
+    render(<PortalDashboard />);
+    await screen.findByRole("heading", { name: "Good to see you, manager." });
+    fireEvent.click(screen.getByRole("button", { name: "Residents" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "View residents for North Branch" }));
+
+    expect(await screen.findByRole("table", { name: "Residents in North Branch" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(mocks.getStudents).toHaveBeenLastCalledWith(2);
+      expect(mocks.getRooms).toHaveBeenLastCalledWith(undefined, 2);
+    });
+    const table = screen.getByRole("table", { name: "Residents in North Branch" });
+    expect(within(table).getByText("Sam Student")).toBeInTheDocument();
+    expect(within(table).getByText("sam.student")).toBeInTheDocument();
+    expect(within(table).getByText("sam@example.com")).toBeInTheDocument();
+    expect(within(table).getByText("101")).toBeInTheDocument();
+    expect(within(table).getByText("A")).toBeInTheDocument();
+    expect(within(table).getByText("Active")).toBeInTheDocument();
+  });
+
   it("lets a manager create students, rooms, beds, and bed assignments", async () => {
     const branch = {
       id: 2,
@@ -422,6 +509,7 @@ describe("PortalDashboard", () => {
       }),
     );
 
+    fireEvent.click(await screen.findByText("Beds and actions (1)"));
     fireEvent.change(await screen.findByLabelText("Assign bed A"), {
       target: { value: "8" },
     });
@@ -433,6 +521,50 @@ describe("PortalDashboard", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add bed" }));
     await waitFor(() => expect(mocks.addRoomBed).toHaveBeenCalledWith(3, "C"));
+  });
+
+  it("opens a branch room list and keeps bed actions inside each room", async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 4,
+      username: "manager",
+      email: null,
+      nickname: null,
+      avatar: null,
+      is_active: true,
+      roles: ["manager"],
+    });
+    mocks.getBranches.mockResolvedValue([{
+      id: 2,
+      hostel_id: 1,
+      name: "North Branch",
+      address: null,
+      manager_user_id: 4,
+    }]);
+    mocks.getRooms.mockResolvedValue([{
+      id: 3,
+      branch_id: 2,
+      room_number: "101",
+      floor: "1",
+      capacity: 1,
+      occupied_beds: 0,
+      available_beds: 1,
+      occupancy_status: "empty",
+      is_full: false,
+      beds: [{ id: 7, room_id: 3, branch_id: 2, label: "A", student_user_id: null }],
+    }]);
+    mocks.getStudents.mockResolvedValue([]);
+
+    render(<PortalDashboard />);
+    await screen.findByRole("heading", { name: "Good to see you, manager." });
+    fireEvent.click(screen.getByRole("button", { name: "Branches" }));
+    fireEvent.click(await screen.findByRole("button", { name: "View rooms for North Branch" }));
+
+    expect(await screen.findByRole("heading", { name: "North Branch rooms" })).toBeInTheDocument();
+    expect(mocks.getRooms).toHaveBeenCalledWith(undefined, 2);
+    expect(mocks.getStudents).toHaveBeenCalledWith(2);
+    expect(screen.getByText("Room 101 · Floor 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Beds and actions (1)"));
+    expect(await screen.findByLabelText("Assign a student to bed A in room 101")).toBeInTheDocument();
   });
 
   it("shows the backend error when a staff creation action is denied", async () => {

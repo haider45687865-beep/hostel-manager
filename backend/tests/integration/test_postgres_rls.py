@@ -27,6 +27,7 @@ async def _scoped_counts(connection: asyncpg.Connection, user_id: int, role: str
         return {
             table: await connection.fetchval(f"SELECT count(*) FROM {table}")
             for table in (
+                "auth_user",
                 "hostel",
                 "hostel_branch",
                 "hostel_room",
@@ -196,26 +197,46 @@ async def test_postgres_row_security_enforces_tenant_and_user_scopes():
         super_admin = await _scoped_counts(runtime, ids["super_admin"], "super_admin")
         async with runtime.transaction():
             no_context_counts = await runtime.fetchval("SELECT count(*) FROM hostel_attendance")
+        async with runtime.transaction():
+            await runtime.execute("SELECT set_config('app.user_id', $1, true)", str(ids["admin_a"]))
+            await runtime.execute("SELECT set_config('app.user_role', 'admin', true)")
+            admin_a_users = {
+                row["username"] for row in await runtime.fetch("SELECT username FROM auth_user ORDER BY username")
+            }
 
         assert admin_a["hostel"] == 1 and admin_a["hostel_branch"] == 2
+        assert admin_a["auth_user"] == 5
         assert admin_a["hostel_room"] == 2 and admin_a["hostel_bed"] == 2
         assert admin_a["hostel_attendance"] == 1
         assert admin_a["hostel_student_profile"] == 1 and admin_a["hostel_guardian_student"] == 1
         assert manager_a["hostel"] == 0 and manager_a["hostel_branch"] == 1
+        assert manager_a["auth_user"] == 3
         assert manager_a["hostel_room"] == 1 and manager_a["hostel_attendance"] == 1
         assert manager_a["hostel_student_profile"] == 1 and manager_a["hostel_guardian_student"] == 1
         assert manager_a2["hostel_branch"] == 1 and manager_a2["hostel_room"] == 1
+        assert manager_a2["auth_user"] == 1
         assert manager_a2["hostel_bed"] == 1
         assert manager_a2["hostel_attendance"] == 0
         assert student_a["hostel_branch"] == 0 and student_a["hostel_room"] == 1
+        assert student_a["auth_user"] == 1
         assert student_a["hostel_bed"] == 1 and student_a["hostel_attendance"] == 1
         assert student_a["hostel_student_profile"] == 1 and student_a["hostel_guardian_student"] == 0
         assert guardian_a["hostel_room"] == 1 and guardian_a["hostel_attendance"] == 1
+        assert guardian_a["auth_user"] == 2
         assert guardian_a["hostel_student_profile"] == 1 and guardian_a["hostel_guardian_student"] == 1
         assert admin_b["hostel_branch"] == 1 and admin_b["hostel_attendance"] == 1
+        assert admin_b["auth_user"] == 4
         assert super_admin["hostel"] == 2 and super_admin["hostel_branch"] == 3
+        assert super_admin["auth_user"] == len(accounts)
         assert super_admin["hostel_attendance"] == 2
         assert no_context_counts == 0
+        assert admin_a_users == {
+            f"{username}_admin_a",
+            f"{username}_manager_a",
+            f"{username}_manager_a2",
+            f"{username}_student_a",
+            f"{username}_guardian_a",
+        }
 
         with pytest.raises(asyncpg.ForeignKeyViolationError):
             async with runtime.transaction():

@@ -184,7 +184,7 @@ health.
 - [Architecture](docs/architecture.md)
 - [Implementation status and feature boundaries](docs/implementation-status.md)
 - [Database and migrations](docs/database.md)
-- [Neon, Render, and Netlify deployment](docs/deployment.md)
+- [Neon, Vercel/Render, and Netlify deployment](docs/deployment.md)
 - [Repository skills and CI checks](docs/skills.md)
 - [AI agent guidance](AGENT.md)
 - [Backend setup](docs/backend-setup.md)

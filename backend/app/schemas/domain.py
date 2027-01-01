@@ -70,6 +70,15 @@ class StudentRead(BaseModel):
     branch_id: int
     username: str
     nickname: Optional[str]
+    email: Optional[str] = None
+    is_active: bool = True
+
+
+class StudentUpdate(BaseModel):
+    nickname: Optional[str] = Field(default=None, max_length=40)
+    email: Optional[EmailStr] = None
+    password: Optional[str] = Field(default=None, min_length=12, max_length=128)
+    is_active: Optional[bool] = None
 
 
 class BedCreate(BaseModel):
@@ -128,8 +137,32 @@ class RoomRead(BaseModel):
     is_full: Optional[bool] = None
 
 
+class BedUpdate(BaseModel):
+    label: Optional[str] = Field(default=None, min_length=1, max_length=40)
+
+    @field_validator("label")
+    @classmethod
+    def normalize_update_label(cls, label: Optional[str]) -> Optional[str]:
+        if label is None:
+            return None
+        normalized = label.strip()
+        if not normalized:
+            raise ValueError("Bed labels cannot be empty.")
+        return normalized
+
+
 class BedAssignment(BaseModel):
     bed_id: int
+
+
+class StaffRead(BaseModel):
+    user_id: int
+    username: str
+    nickname: Optional[str]
+    role: str
+    hostel_id: Optional[int] = None
+    branch_id: Optional[int] = None
+    title: str
 
 
 class AttendanceMark(BaseModel):

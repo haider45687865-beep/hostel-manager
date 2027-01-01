@@ -39,6 +39,7 @@ async def get_attendance(
         await get_managed_branch(user, branch_id)
 
     return await list_attendance(
+        actor=user,
         student_user_id=student_user_id,
         branch_id=branch_id,
         limit=limit,
@@ -71,4 +72,4 @@ async def get_attendance_audit(
     user: User = Depends(get_current_user),
 ) -> list[AttendanceAudit]:
     require_roles(user, STAFF_ROLES)
-    return await list_attendance_audit(attendance_id)
+    return await list_attendance_audit(attendance_id, user)

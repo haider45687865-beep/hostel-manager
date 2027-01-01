@@ -132,6 +132,15 @@ export default function PortalDashboard() {
     };
   }, [router]);
 
+  useEffect(() => {
+    function resetRestoredSignOut(event: PageTransitionEvent) {
+      if (event.persisted) setIsSigningOut(false);
+    }
+
+    window.addEventListener("pageshow", resetRestoredSignOut);
+    return () => window.removeEventListener("pageshow", resetRestoredSignOut);
+  }, []);
+
   const activeRole = useMemo(() => {
     const assigned = new Set((user?.roles ?? []).filter(isRoleKey));
     return rolePriority.find((role) => assigned.has(role));

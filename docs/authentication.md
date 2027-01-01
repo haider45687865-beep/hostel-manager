@@ -10,6 +10,9 @@ Base path: `/api/v1/auth`
 - `GET /me` returns the authenticated user's public profile and zero or one assigned portal role.
 - `POST /logout` revokes the current token and clears the auth cookie.
 
+If the browser restores a portal page from its back-forward cache, the frontend
+clears any stale sign-out progress state so the sign-out control remains usable.
+
 The frontend must send credentialed requests so the browser includes the
 HTTP-only cookie. The `Authorization` cookie uses `Path=/api/v1`, `SameSite=Lax`,
 and the configured `AUTH_TOKEN_TTL_SECONDS`; it is marked `Secure` only when
@@ -26,6 +29,22 @@ Login and logout clear the former path to prevent stale duplicate cookies.
 
 ## Security behavior and limitations
 
+- `super_admin` is the platform-wide administrator and can view and manage all
+  hostels, branches, managers, residents, rooms/beds, and attendance. An
+  `admin` is the owner of their own hostel: they can access only that hostel,
+  all of its branches, the managers assigned to those branches, and its
+  residents and attendance. A `manager` is limited to their single assigned
+  branch. Admins do not inherit super-admin access and cannot view another
+  admin's hostel or account.
+- Students can read only their own resident, room/bed, and attendance data.
+  Guardians can read only the residents explicitly linked to them and those
+  residents' room/bed and attendance data. Neither role can manage attendance.
+  Query filters such as `branch_id` or `student_user_id` narrow these scopes;
+  they never grant access to otherwise hidden data.
+- These boundaries are enforced by the API query layer and PostgreSQL RLS.
+  The API-level checks also protect local SQLite development, where RLS is not
+  available. Keep the runtime connection on the dedicated non-superuser role
+  and apply the latest Alembic migration before deploying.
 - Invalid credentials return the same `401` response.
 - Inactive and soft-deleted users are rejected even if they still have an unexpired token.
 - Token lifetime is controlled by `AUTH_TOKEN_TTL_SECONDS`; logout removes the server-side token.

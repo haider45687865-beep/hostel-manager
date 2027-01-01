@@ -1,12 +1,17 @@
 import asyncio
 from typing import Optional
 
-from pydantic import AliasChoices, EmailStr, Field, SecretStr, field_validator
+from pydantic import AliasChoices, EmailStr, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import or_, select, text
 from sqlalchemy_database import AsyncDatabase
 
-from app.core.config import normalize_postgres_url
+from app.core.config import (
+    build_postgres_url,
+    discover_env_files,
+    normalize_postgres_url,
+    rewrite_loopback_host,
+)
 from fastapi_user_auth.auth import Auth
 from fastapi_user_auth.auth.models import User, UserRole
 
@@ -15,13 +20,18 @@ class BootstrapSettings(BaseSettings):
     initial_admin_username: str = "admin@heaven.ai"
     initial_admin_email: Optional[EmailStr] = "admin@heaven.ai"
     initial_admin_password: Optional[SecretStr] = None
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_db: str = "hostel_manager"
+    postgres_user: Optional[str] = None
+    postgres_password: Optional[str] = None
     migration_database_url: Optional[str] = Field(
         default=None,
         validation_alias=AliasChoices("MIGRATION_DATABASE_URL", "DATABASE_URL_UNPOOLED"),
     )
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=discover_env_files(),
         env_file_encoding="utf-8",
         extra="ignore",
         populate_by_name=True,
@@ -31,6 +41,28 @@ class BootstrapSettings(BaseSettings):
     @classmethod
     def apply_normalize_postgres_url(cls, value: Optional[str]) -> Optional[str]:
         return normalize_postgres_url(value)
+
+    @model_validator(mode="after")
+    def apply_runtime_database_host(self) -> "BootstrapSettings":
+        if self.migration_database_url:
+            object.__setattr__(
+                self,
+                "migration_database_url",
+                rewrite_loopback_host(self.migration_database_url, self.postgres_host, self.postgres_port),
+            )
+        elif self.postgres_user and self.postgres_password:
+            object.__setattr__(
+                self,
+                "migration_database_url",
+                build_postgres_url(
+                    self.postgres_user,
+                    self.postgres_password,
+                    self.postgres_host,
+                    self.postgres_port,
+                    self.postgres_db,
+                ),
+            )
+        return self
 
 
 async def provision_admin(username: str, email: Optional[str], password: str) -> bool:
